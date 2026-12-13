@@ -4,7 +4,6 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { gzipSync } from "node:zlib";
 
 const root = new URL("./", import.meta.url), dist = new URL("dist/", root);
-const ORT = ["ort.webgpu.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs"], WASM = "ort-wasm-simd-threaded.asyncify.wasm";
 const MODEL = ["talus-3.fp16.onnx", "talus-3.json", "talus-3.prior.bin"];
 
 rmSync(dist, { recursive: true, force: true });
@@ -17,19 +16,24 @@ for (const f of MODEL) {
 }
 const vendor = new URL("vendor/ort/", dist), ortDist = new URL("node_modules/onnxruntime-web/dist/", root);
 mkdirSync(vendor, { recursive: true });
-for (const f of ORT) cpSync(new URL(f, ortDist), new URL(f, vendor));
-// The runtime is 27 MB of WebAssembly but compresses 4x; the page fetches the .gz and inflates it itself,
-// because GitHub Pages may not compress .wasm.
-const wasm = readFileSync(new URL(WASM, ortDist)), wasmGz = gzipSync(wasm, { level: 9 });
-writeFileSync(new URL(`${WASM}.gz`, vendor), wasmGz);
+// Keep each ORT entry point paired with the glue and WASM from the same package.
+// The CPU build avoids loading the larger WebGPU runtime on phones without WebGPU.
+function runtime(backend, suffix) {
+  const stem = `ort-wasm-simd-threaded${suffix}`, entry = `ort.${backend}.min.mjs`;
+  for (const f of [entry, `${stem}.mjs`]) cpSync(new URL(f, ortDist), new URL(f, vendor));
+  const wasm = readFileSync(new URL(`${stem}.wasm`, ortDist)), gz = gzipSync(wasm, { level: 9 });
+  writeFileSync(new URL(`${stem}.wasm.gz`, vendor), gz);
+  return { url: `vendor/ort/${stem}.wasm.gz`, bytes: gz.length, raw: wasm.length, gzip: true, entry: `vendor/ort/${entry}` };
+}
 const meta = JSON.parse(readFileSync(new URL("model/talus-3.json", dist)));
 const files = {
   model: { url: "model/talus-3.fp16.onnx", bytes: statSync(new URL("model/talus-3.fp16.onnx", dist)).size },
   prior: { url: "model/talus-3.prior.bin", bytes: statSync(new URL("model/talus-3.prior.bin", dist)).size },
-  wasm: { url: `vendor/ort/${WASM}.gz`, bytes: wasmGz.length, raw: wasm.length, gzip: true },
+  wasm: runtime("webgpu", ".asyncify"),
 };
-writeFileSync(new URL("build.json", dist), JSON.stringify({ model: meta.name, version: meta.version, files }, null, 1));
+const cpu = runtime("wasm", "");
+writeFileSync(new URL("build.json", dist), JSON.stringify({ model: meta.name, version: meta.version, files, cpu }, null, 1));
 writeFileSync(new URL("CNAME", dist), "talus.tersa.tech\n");
 if (process.argv.includes("--video")) cpSync(new URL("tools/video/", root), new URL("video/", dist), { recursive: true });  // local only
 const total = Object.values(files).reduce((a, f) => a + f.bytes, 0);
-console.log(`dist/ built; first-run download ${(total / 1e6).toFixed(1)} MB`);
+console.log(`dist/ built; first-run download ${(total / 1e6).toFixed(1)} MB WebGPU, ${((total - files.wasm.bytes + cpu.bytes) / 1e6).toFixed(1)} MB CPU`);

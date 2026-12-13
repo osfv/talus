@@ -22,7 +22,16 @@
   <link rel="preload" href="assets/fonts/geist-mono-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/site.css" />
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.talusReady) document.documentElement.classList.remove("js"); }, 3000);</script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module">
+    import("./js/main.js").catch((err) => {
+      console.error(err);
+      document.documentElement.classList.remove("js");
+      document.querySelector("#status").textContent = "The generator couldn’t load. Check your connection and try again.";
+      const retry = document.querySelector("#retry");
+      retry.hidden = false;
+      retry.onclick = () => location.reload();
+    });
+  </script>
 </head>
 <body>
   <a class="skip" href="#generate">Skip to the generator</a>
@@ -34,6 +43,7 @@
   <header>
     <a class="brand" href="./" aria-label="Talus home"><span class="wordmark">Talus</span></a>
     <nav aria-label="Main">
+      <a class="generator-link" href="#generate">Generator</a>
       <a href="#how">How it works</a>
       <a href="#use">Engines</a>
       <a class="ext" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg><span>GitHub</span></a>
@@ -45,7 +55,7 @@
   <main>
     <section class="hero">
       <div class="hero-copy reveal">
-        <h1>Terrain from noise.</h1>
+        <h1>Terrain <span>from <span class="noise">noise.</span></span></h1>
         <p class="lede">Talus is a small diffusion model that draws 4&nbsp;km heightmaps for games, right here in your browser.</p>
         <div class="ctas">
           <a class="btn primary" href="#generate" data-generate>Generate terrain</a>
@@ -54,9 +64,13 @@
         </div>
       </div>
       <figure class="hero-view reveal">
-        <canvas id="hero-canvas" role="img" aria-label="A Talus-3 map rendered as a 1-bit block diagram"></canvas>
-        <figcaption class="mono" id="hero-caption" aria-live="polite">Talus-3 output</figcaption>
+        <canvas id="hero-canvas" tabindex="0" role="img" aria-label="Talus-3 terrain. Drag or use the arrow keys to turn it."></canvas>
+        <figcaption>
+          <span class="mono" id="hero-caption">Talus-3 output</span>
+          <button type="button" class="motion" id="motion" hidden>Pause</button>
+        </figcaption>
       </figure>
+      <div class="samples" id="samples" role="group" aria-label="Preview sample terrains"></div>
     </section>
 
     <section class="gen" id="generate" aria-labelledby="gen-title">
@@ -67,19 +81,14 @@
       <div class="gen-grid">
         <div class="stage reveal">
           <canvas id="gen-canvas" tabindex="0" aria-label="The current map in 3D. Drag or use the arrow keys to turn it."></canvas>
+          <span class="rotate-hint" aria-hidden="true">Drag to rotate</span>
           <div class="progress" id="progress" aria-hidden="true"><span></span></div>
           <div class="stage-bar mono">
-            <span id="status" role="status" aria-live="polite">Stored sample. The first run downloads about 54 MB.</span>
+            <span id="status" role="status" aria-live="polite">Loading the generator…</span>
             <span id="backend"></span>
+            <button type="button" class="btn small" id="stop" hidden>Stop</button>
+            <button type="button" class="btn small" id="retry" hidden>Retry</button>
           </div>
-          <aside class="support" id="support" aria-labelledby="support-text" hidden>
-            <p id="support-text">Enjoying Talus? Star it on GitHub and like it on Hugging Face. It helps other people find it.</p>
-            <div class="support-links">
-              <a class="btn small" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>Star on GitHub</a>
-              <a class="btn small" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf" /></svg>Like on Hugging Face</a>
-            </div>
-            <button class="btn small close" type="button" id="support-close" aria-label="Dismiss">&times;</button>
-          </aside>
         </div>
 
         <form class="panel reveal" id="controls" novalidate>
@@ -93,39 +102,47 @@
           </fieldset>
           <div class="field row">
             <label for="seed">Seed</label>
-            <input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric" value="209" />
+            <input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric" value="209" required />
             <button class="btn small" type="button" id="reroll">New seed</button>
           </div>
           <fieldset class="field">
             <legend>Quality</legend>
             <div class="segments" id="steps"></div>
           </fieldset>
-          <button class="btn primary wide" type="submit" id="go">Generate terrain</button>
+          <button class="btn primary wide" type="submit" id="go" disabled>Generate terrain</button>
         </form>
-      </div>
 
-      <div class="out reveal" id="out">
-        <canvas id="heightmap" class="heightmap" width="64" height="64" role="img" aria-label="Top-down heightmap of the current map"></canvas>
-        <div class="out-copy">
-          <p class="out-title" id="out-title">Islands, seed 209</p>
-          <p class="mono out-meta" id="out-meta">64 x 64 cells, 4,096 m across</p>
-        </div>
-        <div class="downloads" role="group" aria-label="Download the current map">
-          <button class="btn small" type="button" data-export="png">PNG 16-bit</button>
-          <button class="btn small" type="button" data-export="r16">Unity RAW</button>
-          <button class="btn small" type="button" data-export="obj">OBJ</button>
-          <button class="btn small" type="button" data-export="json">Info</button>
-          <button class="btn small" type="button" id="share">Copy link</button>
+        <div class="out reveal" id="out" hidden>
+          <canvas id="heightmap" class="heightmap" width="64" height="64" role="img" aria-label="Top-down heightmap of the current map"></canvas>
+          <div class="out-copy">
+            <p class="out-title" id="out-title">Islands, seed 209</p>
+            <p class="mono out-meta" id="out-meta">64 x 64 cells, 4,096 m across</p>
+          </div>
+          <div class="downloads" role="group" aria-label="Download the current map">
+            <button class="btn small" type="button" data-export="png">PNG 16-bit</button>
+            <button class="btn small" type="button" data-export="r16">Unity RAW</button>
+            <button class="btn small" type="button" data-export="obj">OBJ</button>
+            <button class="btn small" type="button" data-export="json">Info</button>
+            <button class="btn small" type="button" id="share">Copy link</button>
+          </div>
         </div>
       </div>
-      <p class="note">Weights and runtime stay in your browser's cache after the first run. The maps you make never leave your device.</p>
+      <p class="note">Your browser caches the model when storage is available. The maps you make never leave your device.</p>
+      <aside class="support" id="support" aria-labelledby="support-text" hidden>
+        <p id="support-text">Enjoying Talus? Star it on GitHub and like it on Hugging Face. It helps other people find it.</p>
+        <div class="support-links">
+          <a class="btn small" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>Star on GitHub</a>
+          <a class="btn small" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf" /></svg>Like on Hugging Face</a>
+        </div>
+        <button class="btn small close" type="button" id="support-close" aria-label="Dismiss">&times;</button>
+      </aside>
     </section>
 
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title" class="reveal">From noise to terrain in 25 steps</h2>
-      <ol class="frames reveal" id="frames"></ol>
+      <ol class="frames reveal" id="frames" aria-label="Island generation at six of the 25 steps"></ol>
       <div class="how-copy reveal">
-        <p>Every map starts as random noise. At each step Talus predicts the clean terrain under the noise, and the sampler keeps a little more of that prediction. Above is the island from the generator at six of its 25 steps.</p>
+        <p>Every map starts as random noise. At each step Talus predicts the clean terrain under the noise, and the sampler keeps a little more of that prediction.</p>
         <p>We trained the 23M-parameter network from scratch on 45,000 maps from our own procedural generator: layered noise, rivers cutting valleys, and loose rock sliding down to its resting angle. That pile of rock at the foot of a slope is called talus.</p>
         <p>Here, ONNX Runtime runs the network on WebGPU, or on the CPU when WebGPU is missing. The same seed and settings give the same map.</p>
       </div>

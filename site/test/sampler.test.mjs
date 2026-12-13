@@ -34,6 +34,20 @@ for (const kind of ["fp32", "fp16"]) {
   });
 }
 
+test("a late abort cannot publish a completed sample", async () => {
+  const controller = new AbortController();
+  const s = new TalusSampler(ort, { run: async ({ x }) => ({ v: x }) }, meta, prior);
+  await assert.rejects(s.sample({
+    steps: 2, signal: controller.signal,
+    onStep(i, n) { if (i === n) controller.abort(); },
+  }), { name: "AbortError" });
+});
+
+test("invalid device output fails before rendering or exporting a corrupt map", async () => {
+  const s = new TalusSampler(ort, { run: async () => ({ v: { data: [NaN] } }) }, meta, prior);
+  await assert.rejects(s.sample({ steps: 2 }), /invalid/i);
+});
+
 test("schedules match the exported Python schedules", () => {
   for (const steps of [12, 25, 50]) assert.deepEqual(schedule({ ...meta, schedules: null }, steps), meta.schedules[steps]);
 });

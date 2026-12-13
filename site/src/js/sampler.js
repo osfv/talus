@@ -131,8 +131,11 @@ export class TalusSampler {
     label[0] = c.label;
     if (guided) { cond.set(c.z, K); label[1] = this.unknownLabel; }
     const x0 = new Float32Array(P), preview = new Float32Array(P), noisy = new Float32Array(P);
-    for (let i = 0; i < ts.length; i++) {
+    const checkStopped = () => {
       if (signal?.aborted) throw new DOMException("Generation stopped", "AbortError");
+    };
+    for (let i = 0; i < ts.length; i++) {
+      checkStopped();
       const a = ab[ts[i]], aPrev = i + 1 < ts.length ? ab[ts[i + 1]] : 1;
       xIn.set(x);
       if (guided) xIn.set(x, P);
@@ -145,15 +148,21 @@ export class TalusSampler {
       const v = out.v.data, sa = Math.sqrt(a), sb = Math.sqrt(1 - a), sap = Math.sqrt(aPrev), sbp = Math.sqrt(1 - aPrev);
       for (let p = 0; p < P; p++) {
         const vp = guided ? v[P + p] + guidance * (v[p] - v[P + p]) : v[p];
+        if (!Number.isFinite(vp)) {
+          out.v.dispose?.();
+          throw new Error("The model returned invalid heights.");
+        }
         const x0p = Math.min(clip, Math.max(-clip, sa * x[p] - sb * vp));
         const eps = (x[p] - sa * x0p) / sb;
         x0[p] = x0p;
         x[p] = sap * x0p + sbp * eps;
       }
       out.v.dispose?.();
+      checkStopped();
       if (onStep && (await onStep(i + 1, ts.length, this.decode(x0, c.mean, c.relief, preview),
                                   this.decode(x, c.mean, c.relief, noisy))) === false) break;
     }
+    checkStopped();
     return { heights: this.decode(x, c.mean, c.relief, new Float32Array(P)), conditions: c, steps: ts.length };
   }
 }

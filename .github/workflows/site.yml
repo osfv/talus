@@ -36,9 +36,9 @@ jobs:
         run: >
           gh release download v3.0.0 --repo "$GITHUB_REPOSITORY" --dir site/public/model
           --pattern talus-3.fp16.onnx --pattern talus-3.json --pattern talus-3.prior.bin
-      - name: Test exports
+      - name: Test exports and browser downloads
         working-directory: site
-        run: node --test test/exports.test.mjs
+        run: node --test test/exports.test.mjs test/runtime.test.mjs
       - name: Build
         working-directory: site
         run: node build.mjs
