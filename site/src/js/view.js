@@ -170,7 +170,7 @@ export class TerrainView {
   resize() {
     // internal resolution of about `texels` across, in whole device pixels, for the chunky 1-bit look
     const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    const wide = this.panorama?.matches, fine = this.detail?.matches;
+    const wide = this.panorama, fine = this.detail?.matches;
     const across = wide ? 1024 : fine ? 740 : this.texels;
     // Width alone overallocates on tall tablets and high-density phones in landscape.
     // Keep an integer number of display pixels per dot even when limiting the area.
@@ -252,7 +252,7 @@ export class TerrainView {
       if (p >= 1) this.morph = null;
       this.dirty = true;
     }
-    if (this.autoRotate) { this.yaw += dt * (this.panorama?.matches ? 0.045 : 0.12); this.dirty = true; }
+    if (this.autoRotate) { this.yaw += dt * (this.panorama ? 0.045 : 0.12); this.dirty = true; }
     if (this.dirty) this.draw();
     this.dirty = false;
     if (this.morph || this.autoRotate) this.kick(); else this.last = 0;
@@ -266,7 +266,7 @@ export class TerrainView {
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.prog);
     gl.bindVertexArray(this.vao);
-    const wide = this.panorama?.matches;
+    const wide = this.panorama;
     const k = (world.max_height_m / world.extent_m) * (wide ? 2.85 : this.exaggeration);
     // Leave room for the near corner of the block as the camera tilts overhead.
     const pitch = wide ? this.pitch * 0.6 : this.pitch;

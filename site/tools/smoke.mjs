@@ -65,6 +65,15 @@ const shot = async (name, full = false) => {
 };
 
 async function checkControls() {
+  const resources = await evaluate('performance.getEntriesByType("resource").map((entry) => entry.name)');
+  const assets = resources.map((name) => new URL(name));
+  const revision = assets.find((asset) => asset.pathname.endsWith("/css/site.css"))?.searchParams.get("v");
+  assert.ok(revision, "the stylesheet needs a cache revision");
+  for (const path of ["js/main.js", "js/exports.js", "js/view.js", "build.json"]) {
+    const asset = assets.find((item) => item.pathname.endsWith("/" + path));
+    assert.equal(asset?.searchParams.get("v"), revision, `${path} should load with the stylesheet's revision`);
+  }
+
   // A phone in landscape gets the wider gallery, but its high device pixel
   // ratio shouldn't turn the preview into a desktop-sized drawing buffer.
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -79,6 +88,23 @@ async function checkControls() {
   })()`);
   assert.ok(small, "a landscape phone should have a bounded, pausable preview");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  const portrait = await evaluate(`(async () => {
+    const $ = (s) => document.querySelector(s);
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    const samples = [...document.querySelectorAll("#samples button")];
+    const hero = $("#hero-canvas"), box = hero.getBoundingClientRect();
+    const seed = $("#seed").value;
+    for (const button of samples) {
+      const rect = button.getBoundingClientRect();
+      if (rect.width < 44 || rect.height < 44 || rect.x < 0 || rect.right > innerWidth || rect.top < box.bottom - 1) return false;
+      button.click();
+      if (button.getAttribute("aria-pressed") !== "true" || !$("#hero-caption").textContent.includes(button.textContent.toLowerCase())) return false;
+    }
+    return samples.length === 6 && box.width >= innerWidth - 1 && hero.width * hero.height <= 601000 &&
+      $(".generator-link").offsetHeight > 0 && ($("#motion").hidden || $("#motion").offsetHeight >= 44) &&
+      $("#seed").value === seed && document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+  })()`);
+  assert.ok(portrait, "portrait phones need the panorama and six tappable terrain previews");
   await send("Network.enable");
   await send("Network.setBlockedURLs", { urls: ["*frames.bin"] });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `

@@ -1,6 +1,7 @@
 // Builds dist/: the static site, the browser model files, and the ONNX Runtime files it loads on demand.
 // The model comes from public/model (scripts/export_web.py, or the v3.0.0 release assets in CI).
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const root = new URL("./", import.meta.url), dist = new URL("dist/", root);
@@ -33,6 +34,24 @@ const files = {
 };
 const cpu = runtime("wasm", "");
 writeFileSync(new URL("build.json", dist), JSON.stringify({ model: meta.name, version: meta.version, files, cpu }, null, 1));
+
+// Pages caches files independently. Give the stylesheet and every module in
+// the page and worker the same revision. Relative imports don't inherit a
+// parent URL's query string. Leave the model and its large runtime files alone.
+const scripts = readdirSync(new URL("js/", dist)).filter((name) => name.endsWith(".js")).sort();
+const pagesAndModules = ["index.html", "404.html", ...scripts.map((name) => "js/" + name)];
+const hash = createHash("sha256");
+for (const path of ["css/site.css", "build.json", ...pagesAndModules]) {
+  hash.update(path).update(readFileSync(new URL(path, dist), "utf8").replaceAll("\r\n", "\n"));
+}
+const revision = hash.digest("hex").slice(0, 12);
+for (const path of pagesAndModules) {
+  const file = new URL(path, dist);
+  const source = readFileSync(file, "utf8");
+  const versioned = source.replace(/(["'])(\.\/[\w./-]+\.js|\/?css\/site\.css|build\.json)\1/g, `$1$2?v=${revision}$1`);
+  if (versioned !== source) writeFileSync(file, versioned);
+}
+
 writeFileSync(new URL("CNAME", dist), "talus.tersa.tech\n");
 if (process.argv.includes("--video")) cpSync(new URL("tools/video/", root), new URL("video/", dist), { recursive: true });  // local only
 const total = Object.values(files).reduce((a, f) => a + f.bytes, 0);

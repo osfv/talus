@@ -22,7 +22,7 @@ get("data/bluenoise.bin", "arrayBuffer").then((buf) => {
   noise = new Uint8Array(buf);
 }).catch(() => {});
 
-// The desktop heading uses the same dithering texture as the terrain.
+// The heading uses the same dithering texture as the terrain.
 function ditherHeading() {
   const tile = document.createElement("canvas"), ctx = tile.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
@@ -125,7 +125,7 @@ function makeView(canvas, opts) {
 async function gallery() {
   const [info, samples] = await Promise.all([get("data/hero.json"), get("data/hero.bin", "arrayBuffer")]);
   const maps = info.map((m, i) => ({ info: m, heights: unpack(samples, i) }));
-  const canvas = $("#hero-canvas"), hero = makeView(canvas, { texels: 420, panorama: desktop });
+  const canvas = $("#hero-canvas"), hero = makeView(canvas, { panorama: true });
   const samplesEl = $("#samples"), motion = $("#motion");
   let playing = !REDUCE, index = 0;
   const play = (enabled) => {
@@ -151,8 +151,8 @@ async function gallery() {
     samplesEl.append(b);
     return b;
   });
+  whenVisible($(".noise"), ditherHeading);
   whenVisible(samplesEl, () => {
-    ditherHeading();
     for (const [i, b] of buttons.entries()) drawProfile(b.querySelector("canvas"), maps[i].heights, N, world.sea_level);
   });
   showHero(0, 0);
@@ -160,8 +160,8 @@ async function gallery() {
     motion.hidden = false;
     play(true);
     motion.addEventListener("click", () => play(!playing));
-    canvas.addEventListener("pointerdown", (e) => { if (desktop.matches && e.isPrimary && !e.button) play(false); });
-    canvas.addEventListener("keydown", (e) => { if (desktop.matches && e.key.startsWith("Arrow")) play(false); });
+    canvas.addEventListener("pointerdown", (e) => { if (e.isPrimary && !e.button) play(false); });
+    canvas.addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) play(false); });
     setInterval(() => {
       if (playing && !document.hidden && $("#hero-caption").getBoundingClientRect().bottom > 0) {
         showHero((index + 1) % maps.length, 1100);
