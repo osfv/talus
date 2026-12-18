@@ -165,7 +165,7 @@ nav .tersa img { display: block; width: 20px; height: 20px; }
   content: "";
   background: center / cover no-repeat;
 }
-.premiere[data-phase="eclipse"]::before, html:not(.js) .premiere:not([data-phase])::before {
+html:not(.js) .premiere:not([data-phase])::before {
   background-image: url("../assets/launch/eclipse.webp");
   background-position: center 78%;
 }
@@ -249,10 +249,7 @@ nav .tersa img { display: block; width: 20px; height: 20px; }
   .premiere-skip { bottom: env(safe-area-inset-bottom); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .premiere[data-phase="eclipse"]::before {
-    animation: first-light 900ms ease-out both;
-  }
-  .premiere[data-phase="eclipse"] .teaser, .premiere.caption .teaser, .film h2 {
+  .premiere.caption .teaser, .film h2 {
     animation: rise-title 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .premiere[data-phase="film"] .teaser { animation: first-light 560ms ease-in-out reverse both; }
@@ -261,7 +258,6 @@ nav .tersa img { display: block; width: 20px; height: 20px; }
     animation: tune-in 680ms 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   .watch:focus-visible { animation: none; }
-  .premiere[data-phase="eclipse"] .teaser { animation-delay: 400ms; }
 }
 @keyframes tune-in {
   from { opacity: 0; transform: translateY(5px); clip-path: inset(0 100% 0 0); }

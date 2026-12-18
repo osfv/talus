@@ -1,11 +1,8 @@
-// 19:30 and 20:00 CET, simultaneous in every time zone.
-const SUNRISE = Date.parse("2026-12-18T18:30:00Z");
-const PREMIERE = Date.parse("2026-12-18T19:00:00Z");
+// 19:30 CET, simultaneous in every time zone. Only the sky animation autoplays.
+const PREMIERE = Date.parse("2026-12-18T18:30:00Z");
 
 export function phaseAt(now) {
-  if (now < SUNRISE) return "eclipse";
-  if (now < PREMIERE) return "sunrise";
-  return "film";
+  return now < PREMIERE ? "sunrise" : "film";
 }
 
 function playScene(section, phase) {
@@ -138,18 +135,17 @@ export function startPremiere(section) {
         teaser.hidden = !fadeOut;
         setupPlayer(section);
       } else {
-        teaser.textContent = phase === "sunrise" ? "The planets didnt align yet.." : "Let the planets align.";
+        teaser.textContent = "The planets didnt align yet..";
       }
-      if (phase !== "eclipse") stopScene = playScene(section, phase);
+      stopScene = playScene(section, phase);
     }
     if (phase === "film") {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pageshow", sync);
       return;
     }
-    // Recheck the wall clock on wake. Background tabs can miss either boundary.
-    const next = phase === "eclipse" ? SUNRISE : PREMIERE;
-    timer = setTimeout(sync, Math.min(next - now, 60_000));
+    // Recheck the wall clock on wake. Background tabs can miss the boundary.
+    timer = setTimeout(sync, Math.min(PREMIERE - now, 60_000));
   }
   document.addEventListener("visibilitychange", sync);
   window.addEventListener("pageshow", sync);
