@@ -1,5 +1,4 @@
-# Builds talus.tersa.tech from site/ and deploys it to GitHub Pages. The browser model files come from the
-# v3.0.0 release assets (made by scripts/export_web.py), so the repository holds no large binaries.
+# Talus 4 ships with the site. Legacy map links still use the original Talus 3 release.
 name: Site
 
 on:
@@ -30,7 +29,7 @@ jobs:
       - name: Install (onnxruntime-node is only for the local parity test)
         working-directory: site
         run: npm ci --omit=dev
-      - name: Download the browser model from the release
+      - name: Fetch the legacy Talus 3 browser model
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
@@ -38,7 +37,7 @@ jobs:
           --pattern talus-3.fp16.onnx --pattern talus-3.json --pattern talus-3.prior.bin
       - name: Test exports and browser downloads
         working-directory: site
-        run: node --test test/exports.test.mjs test/runtime.test.mjs
+        run: node --test test/exports.test.mjs test/runtime.test.mjs test/premiere.test.mjs test/requests.test.mjs test/earth.test.mjs
       - name: Build
         working-directory: site
         run: node build.mjs

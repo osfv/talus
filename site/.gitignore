@@ -1,3 +1,8 @@
 node_modules/
 dist/
-public/model/
+public/model/*
+!public/model/talus-4/
+public/model/talus-4/*
+!public/model/talus-4/talus-4.json
+!public/model/talus-4/talus-4.prior.bin
+!public/model/talus-4/talus-4.fp16.onnx

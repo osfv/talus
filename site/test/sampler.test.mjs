@@ -1,38 +1,19 @@
-// Parity of the JavaScript sampler with PyTorch: same denoiser (ONNX), same injected noise and conditioning,
-// compared against reference samples written by scripts/export_web.py. Run `npm test` after the export.
+// CI exports Talus-3 from source and tests the shipped Talus-4 model against
+// frozen December outputs. The local suite also runs earth-fp32.test.mjs.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import * as ort from "onnxruntime-node";
 
-import { TalusSampler, normals, parsePrior, rng, schedule } from "../src/js/sampler.js";
+import { TalusSampler, normals, rng, schedule } from "../src/js/sampler.js";
+import { checkParity, loadModel } from "./parity.mjs";
 
-const dir = new URL("../public/model/", import.meta.url);
-const meta = JSON.parse(readFileSync(new URL("talus-3.json", dir)));
-const prior = parsePrior(readFileSync(new URL(meta.prior.file, dir)).buffer.slice(0), meta);
-const fixtures = JSON.parse(readFileSync(new URL("fixtures/fixtures.json", dir)));
-const floats = (name) => { const b = readFileSync(new URL(`fixtures/${name}`, dir)); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
+const legacy = loadModel("talus-3", "../public/model/");
+const earth = loadModel("talus-4", "../public/model/talus-4/", "./fixtures/talus-4/");
+const { meta, prior } = legacy;
 
-async function sampler(kind) {
-  const session = await ort.InferenceSession.create(fileURLToPath(new URL(meta.models[kind].file, dir)));
-  return new TalusSampler(ort, session, meta, prior);
-}
-
-for (const kind of ["fp32", "fp16"]) {
-  test(`${kind} model reproduces the PyTorch reference samples`, async () => {
-    const s = await sampler(kind);
-    for (const f of fixtures) {
-      const conditions = { z: Float32Array.from(f.z), known: Uint8Array.from(f.known), label: f.label, mean: f.mean, relief: f.relief };
-      const { heights } = await s.sample({ conditions, noise: floats(`${f.stem}.noise.bin`), steps: f.steps, guidance: f.guidance });
-      const ref = floats(`${f.stem}.heights.bin`);
-      let max = 0;
-      for (let i = 0; i < ref.length; i++) max = Math.max(max, Math.abs(heights[i] - ref[i]));
-      // heights are normalized (1.0 = 1,200 m): fp32 within 0.6 m, fp16-stored weights within 6 m
-      assert.ok(max < (kind === "fp32" ? 5e-4 : 5e-3), `${f.stem}: max |JS - PyTorch| = ${max}`);
-    }
-  });
-}
+checkParity(legacy, "fp32", 5e-4);
+checkParity(legacy, "fp16", 5e-3);
+checkParity(earth, "fp16", 1e-4);
 
 test("a late abort cannot publish a completed sample", async () => {
   const controller = new AbortController();
@@ -54,6 +35,10 @@ test("schedules match the exported Python schedules", () => {
 
 test("placement fills open elevation and relief from maps of the requested type", async () => {
   const s = new TalusSampler(ort, null, meta, prior);
+  // The original island demo must keep the same prior selection after adding Earth placement.
+  const demo = s.conditions({ archetype: "islands", properties: { water_fraction: 0.62 }, seed: 209 });
+  assert.deepEqual([demo.mean, demo.relief], [0.1986290067434311, 0.2808240056037903]);
+  assert.deepEqual([...demo.known], [1, 1, 0, 1, 0]);
   const jm = meta.condition_keys.indexOf("mean_elevation"), jr = meta.condition_keys.indexOf("relief");
   const islands = meta.archetypes.indexOf("islands");
   for (let seed = 0; seed < 20; seed++) {
@@ -67,6 +52,19 @@ test("placement fills open elevation and relief from maps of the requested type"
   const fixed = s.conditions({ properties: { mean_elevation: 0.3, relief: 0.1 } });
   assert.equal(fixed.mean, 0.3);
   assert.equal(fixed.label, meta.archetypes.length);
+});
+
+test("the Talus-4 export includes the Earth datum, placement controls and corrected fixtures", () => {
+  const { meta, prior, fixtures } = earth;
+  assert.match(meta.generator_version, /^earth-/);
+  assert.equal(meta.world.datum_offset_m, 500);
+  const s = new TalusSampler(ort, null, meta, prior);
+  for (const f of fixtures) {
+    const properties = Object.fromEntries(meta.condition_keys.flatMap((k, j) => f.known[j] ? [[k, f.raw[j]]] : []));
+    const c = s.conditions({ archetype: meta.archetypes[f.label], properties });
+    assert.deepEqual([...c.known], f.known);
+    assert.deepEqual([...c.z], f.z);
+  }
 });
 
 test("seeded noise is deterministic and standard normal", () => {

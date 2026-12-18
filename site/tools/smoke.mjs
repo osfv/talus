@@ -79,7 +79,7 @@ async function checkControls() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 3, mobile: true });
   const small = await evaluate(`(async () => {
-    window.scrollTo({ top: 0, behavior: "instant" });
+    document.querySelector("#gallery").scrollIntoView({ behavior: "instant" });
     for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
     const hero = document.querySelector("#hero-canvas");
     const motion = document.querySelector("#motion");
@@ -98,7 +98,7 @@ async function checkControls() {
       const rect = button.getBoundingClientRect();
       if (rect.width < 44 || rect.height < 44 || rect.x < 0 || rect.right > innerWidth || rect.top < box.bottom - 1) return false;
       button.click();
-      if (button.getAttribute("aria-pressed") !== "true" || !$("#hero-caption").textContent.includes(button.textContent.toLowerCase())) return false;
+      if (button.getAttribute("aria-pressed") !== "true" || $("#sample-title").textContent !== button.textContent || !/^Seed [0-9]+$/.test($("#hero-caption").textContent)) return false;
     }
     return samples.length === 6 && box.width >= innerWidth - 1 && hero.width * hero.height <= 601000 &&
       $(".generator-link").offsetHeight > 0 && ($("#motion").hidden || $("#motion").offsetHeight >= 44) &&
@@ -192,7 +192,8 @@ async function checkControls() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  await send("Page.navigate", { url: new URL("?type=hills&steps=12&seed=742", url).href });
+  // The gallery is below the generator. Navigate into view to exercise its lazy fallback.
+  await send("Page.navigate", { url: new URL("?type=hills&steps=12&seed=742#gallery", url).href });
   for (let i = 0; i < 80; i++) {
     if (await evaluate('!!document.querySelector("#hero-canvas.flat") && !!document.querySelector("#out-meta")?.textContent.includes("water")')) break;
     await sleep(100);
@@ -210,7 +211,7 @@ async function checkControls() {
     const buttons = [...document.querySelectorAll("#samples button")];
     for (const b of buttons) {
       b.click();
-      if (b.getAttribute("aria-pressed") !== "true" || !$("#hero-caption").textContent.includes(b.textContent.toLowerCase())) return false;
+      if (b.getAttribute("aria-pressed") !== "true" || $("#sample-title").textContent !== b.textContent || !/^Seed [0-9]+$/.test($("#hero-caption").textContent)) return false;
     }
     const gallery = buttons.length === 6 && $("#motion").hidden && jobs.length === 0 && box(".hero-copy").right < box("#hero-canvas").left;
     $("#go").scrollIntoView({ block: "center", behavior: "instant" });

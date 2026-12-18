@@ -58,7 +58,10 @@ export async function preferWebGPU(gpu) {
 // The video recorder can still load a sampler directly. The interactive page passes
 // its existing manifest to a worker so compilation and inference never block taps.
 export async function loadTalus(base, meta, onProgress = () => {}, { build, allowGPU = true } = {}) {
-  build ??= await (await fetch(new URL("build.json", base))).json();
+  build ??= (await (await fetch(new URL("build.json", base))).json())[meta.name];
+  if (!build || build.model !== meta.name || build.version !== meta.version) {
+    throw new Error("The model files have changed. Refresh the page to try again.");
+  }
   const gpu = allowGPU && await preferWebGPU(navigator.gpu);
   const files = { ...build.files, wasm: gpu ? build.files.wasm : build.cpu ?? build.files.wasm };
   const total = Object.values(files).reduce((a, f) => a + f.bytes, 0), seen = {};

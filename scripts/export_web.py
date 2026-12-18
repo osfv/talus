@@ -24,7 +24,7 @@ import torch.nn as nn
 
 from nullscape.inference.sampler import TerrainSampler
 from nullscape.models import heightparam
-from nullscape.models.diffusion import timestep_schedule
+from nullscape.models.diffusion import per_sample_noise, timestep_schedule
 from nullscape.utils.checkpoint import load_checkpoint
 from nullscape.utils.paths import resolve_checkpoint
 
@@ -111,26 +111,25 @@ def reference_fixtures(sampler: TerrainSampler, out: Path) -> list[dict]:
     a0 = "islands" if "islands" in sampler.archetypes else sampler.archetypes[0]
     a1 = "ridges" if "ridges" in sampler.archetypes else sampler.archetypes[min(1, len(sampler.archetypes) - 1)]
     cases = [(a0, {"water_fraction": 0.6}, 50, 2.0), (a1, {}, 25, 2.0), (None, {}, 25, 1.0)]
-    rng = np.random.default_rng(7)
     sampler.model.cpu().eval()
     written = []
     for i, (archetype, props, steps, guidance) in enumerate(cases):
         raw, kn = sampler._raw_conditions(1, props, None, None)
         lab = sampler._label_ids(1, archetype, None)
-        raw, kn = sampler._fill_placement(raw, kn, lab, [1000 + i])
+        seeds = [1000 + i]
+        raw, kn = sampler._fill_placement(raw, kn, lab, seeds)
         z = np.where(kn, (raw - sampler.cond_mean) / sampler.cond_std, 0.0).astype(np.float32)
-        noise = rng.standard_normal((1, 1, r, r)).astype(np.float32)
-        x = sampler.diffusion.cpu().ddim_sample(
-            sampler.model, torch.from_numpy(z), torch.from_numpy(kn), torch.from_numpy(lab),
-            lambda _: torch.from_numpy(noise), steps=steps, guidance=guidance, eta=0.0, spacing="quadratic",
-            clip_range=heightparam.X0_RANGE["relative"])[:, 0].numpy()
+        # Go through the public sampler: comparing only the decoded denoiser output
+        # would miss the Earth shoreline and mountain corrections.
+        noise = per_sample_noise(seeds, (1, r, r))(0).numpy()
+        heights = sampler.sample(archetype=archetype, properties=props, seeds=seeds, steps=steps,
+                                 guidance=guidance, eta=0.0, spacing="quadratic")
         jm, jr = (sampler.condition_keys.index(sampler.height_param[key]) for key in ("mean_key", "relief_key"))
-        heights = np.clip(heightparam.decode(x, raw[:, jm, None, None], raw[:, jr, None, None], sampler.height_param), 0, 1)
         stem = f"case{i}"
         noise.tofile(out / f"{stem}.noise.bin")
         heights.astype(np.float32).tofile(out / f"{stem}.heights.bin")
         written.append({"stem": stem, "steps": steps, "guidance": guidance, "label": int(lab[0]),
-                        "z": z[0].tolist(), "known": kn[0].astype(int).tolist(),
+                        "raw": raw[0].tolist(), "z": z[0].tolist(), "known": kn[0].astype(int).tolist(),
                         "mean": float(raw[0, jm]), "relief": float(raw[0, jr])})
     (out / "fixtures.json").write_text(json.dumps(written, indent=1), encoding="utf-8")
     assert k == len(written[0]["z"])
@@ -146,10 +145,15 @@ def metadata(sampler: TerrainSampler, ck: dict, source: Path, files: dict[str, P
         ranges[a] = {key: [float(np.percentile(sel[:, j], 2)), float(np.median(sel[:, j])),
                            float(np.percentile(sel[:, j], 98))] for j, key in enumerate(keys)}
     release = ck.get("release", {})
+    version = sampler.meta.get("generator_version") or ""
+    # Talus-4 uses the default Earth64 datum and omits the height_encoding block.
+    default_offset = 500.0 if version.startswith("earth-") else 0.0
+    offset = sampler.meta.get("height_encoding", {}).get("datum_offset_m", default_offset)
     return {
         "name": release.get("name", name), "version": release.get("version"), "license": release.get("license"),
         "checkpoint_sha256": _sha256(source), "step": int(ck["step"]),
-        "world": sampler.world.to_dict(), "condition_keys": keys, "archetypes": archetypes,
+        "world": {**sampler.world.to_dict(), "datum_offset_m": offset}, "generator_version": version,
+        "condition_keys": keys, "archetypes": archetypes,
         "cond_mean": sampler.cond_mean.tolist(), "cond_std": sampler.cond_std.tolist(),
         "height_param": sampler.height_param, "x0_clip": heightparam.X0_RANGE[sampler.height_param["kind"]],
         "sampling": {**sampler.resolve_sampling(), "guidance_interval": list(sampler.resolve_sampling()["guidance_interval"])},

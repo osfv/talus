@@ -1,0 +1,61 @@
+[
+ {
+  "archetype": "mountains",
+  "seed": 4,
+  "properties": {},
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.1350499987602234,
+  "relief": 0.16254200041294098
+ },
+ {
+  "archetype": "coastal",
+  "seed": 42,
+  "properties": {
+   "water_fraction": 0.5
+  },
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.055514998733997345,
+  "relief": 0.015159999951720238
+ },
+ {
+  "archetype": "hills",
+  "seed": 301,
+  "properties": {},
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.1407950073480606,
+  "relief": 0.017033999785780907
+ },
+ {
+  "archetype": "plateau",
+  "seed": 118,
+  "properties": {},
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.1704609990119934,
+  "relief": 0.002701000077649951
+ },
+ {
+  "archetype": "plains",
+  "seed": 603,
+  "properties": {},
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.08263099938631058,
+  "relief": 0.00108299998100847
+ },
+ {
+  "archetype": "coastal",
+  "title": "High tide",
+  "seed": 731,
+  "properties": {
+   "water_fraction": 0.8
+  },
+  "steps": 25,
+  "guidance": 2,
+  "mean_elevation": 0.05534699931740761,
+  "relief": 0.021050000563263893
+ }
+]

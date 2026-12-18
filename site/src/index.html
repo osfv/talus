@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Talus: game terrain, generated in your browser</title>
-  <meta name="description" content="Talus is a 23M-parameter diffusion model that draws 4 km heightmaps for games. Generate one in your browser and export it to Unity, Unreal, Godot or Blender." />
+  <title>Talus 4 · Terrain generation for games | Tersa</title>
+  <meta name="description" content="Generate mountains, coasts, hills, plateaus and plains in your browser. Export Talus 4 terrain as a 16-bit heightmap or 3D mesh." />
   <meta name="theme-color" content="#040404" />
   <link rel="canonical" href="https://talus.tersa.tech/" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -12,11 +12,11 @@
   <meta property="og:site_name" content="Talus by Tersa" />
   <meta property="og:url" content="https://talus.tersa.tech/" />
   <meta property="og:title" content="Talus 4 · Tersa" />
-  <meta property="og:description" content="Let the planets align." />
-  <meta property="og:image" content="https://talus.tersa.tech/assets/launch/summit.webp" />
-  <meta property="og:image:alt" content="A copper planet rises over a snow-covered ridge." />
+  <meta property="og:description" content="Generate terrain for games with a model trained on real landscapes." />
+  <meta property="og:image" content="https://talus.tersa.tech/assets/launch/transit.webp" />
+  <meta property="og:image:alt" content="A bright eclipse over snow-covered peaks." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://talus.tersa.tech/assets/launch/summit.webp" />
+  <meta name="twitter:image" content="https://talus.tersa.tech/assets/launch/transit.webp" />
   <link rel="preload" href="assets/fonts/geist-sans-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/geist-sans-500.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/geist-mono-400.woff2" as="font" type="font/woff2" crossorigin />
@@ -26,7 +26,9 @@
     const premiere = document.querySelector("#premiere");
     import("./js/premiere.js").then(({ startPremiere }) => startPremiere(premiere)).catch((err) => {
       console.error(err);
-      premiere.hidden = true;
+      premiere.querySelector(".watch").replaceWith(Object.assign(document.createElement("a"), {
+        href: "assets/launch/atlas.mp4", textContent: "Watch trailer",
+      }));
     });
   </script>
   <script type="module">
@@ -47,73 +49,71 @@
     <symbol id="i-hf" viewBox="0 0 24 24"><path d="M12.025 1.13c-5.77 0-10.449 4.647-10.449 10.378 0 1.112.178 2.181.503 3.185.064-.222.203-.444.416-.577a.96.96 0 0 1 .524-.15c.293 0 .584.124.84.284.278.173.48.408.71.694.226.282.458.611.684.951v-.014c.017-.324.106-.622.264-.874s.403-.487.762-.543c.3-.047.596.06.787.203s.31.313.4.467c.15.257.212.468.233.542.01.026.653 1.552 1.657 2.54.616.605 1.01 1.223 1.082 1.912.055.537-.096 1.059-.38 1.572.637.121 1.294.187 1.967.187.657 0 1.298-.063 1.921-.178-.287-.517-.44-1.041-.384-1.581.07-.69.465-1.307 1.081-1.913 1.004-.987 1.647-2.513 1.657-2.539.021-.074.083-.285.233-.542.09-.154.208-.323.4-.467a1.08 1.08 0 0 1 .787-.203c.359.056.604.29.762.543s.247.55.265.874v.015c.225-.34.457-.67.683-.952.23-.286.432-.52.71-.694.257-.16.547-.284.84-.285a.97.97 0 0 1 .524.151c.228.143.373.388.43.625l.006.04a10.3 10.3 0 0 0 .534-3.273c0-5.731-4.678-10.378-10.449-10.378M8.327 6.583a1.5 1.5 0 0 1 .713.174 1.487 1.487 0 0 1 .617 2.013c-.183.343-.762-.214-1.102-.094-.38.134-.532.914-.917.71a1.487 1.487 0 0 1 .69-2.803m7.486 0a1.487 1.487 0 0 1 .689 2.803c-.385.204-.536-.576-.916-.71-.34-.12-.92.437-1.103.094a1.487 1.487 0 0 1 .617-2.013 1.5 1.5 0 0 1 .713-.174m-10.68 1.55a.96.96 0 1 1 0 1.921.96.96 0 0 1 0-1.92m13.838 0a.96.96 0 1 1 0 1.92.96.96 0 0 1 0-1.92M8.489 11.458c.588.01 1.965 1.157 3.572 1.164 1.607-.007 2.984-1.155 3.572-1.164.196-.003.305.12.305.454 0 .886-.424 2.328-1.563 3.202-.22-.756-1.396-1.366-1.63-1.32q-.011.001-.02.006l-.044.026-.01.008-.03.024q-.018.017-.035.036l-.032.04a1 1 0 0 0-.058.09l-.014.025q-.049.088-.11.19a1 1 0 0 1-.083.116 1.2 1.2 0 0 1-.173.18q-.035.029-.075.058a1.3 1.3 0 0 1-.251-.243 1 1 0 0 1-.076-.107c-.124-.193-.177-.363-.337-.444-.034-.016-.104-.008-.2.022q-.094.03-.216.087-.06.028-.125.063l-.13.074q-.067.04-.136.086a3 3 0 0 0-.135.096 3 3 0 0 0-.26.219 2 2 0 0 0-.12.121 2 2 0 0 0-.106.128l-.002.002a2 2 0 0 0-.09.132l-.001.001a1.2 1.2 0 0 0-.105.212q-.013.036-.024.073c-1.139-.875-1.563-2.317-1.563-3.203 0-.334.109-.457.305-.454m.836 10.354c.824-1.19.766-2.082-.365-3.194-1.13-1.112-1.789-2.738-1.789-2.738s-.246-.945-.806-.858-.97 1.499.202 2.362c1.173.864-.233 1.45-.685.64-.45-.812-1.683-2.896-2.322-3.295s-1.089-.175-.938.647 2.822 2.813 2.562 3.244-1.176-.506-1.176-.506-2.866-2.567-3.49-1.898.473 1.23 2.037 2.16c1.564.932 1.686 1.178 1.464 1.53s-3.675-2.511-4-1.297c-.323 1.214 3.524 1.567 3.287 2.405-.238.839-2.71-1.587-3.216-.642-.506.946 3.49 2.056 3.522 2.064 1.29.33 4.568 1.028 5.713-.624m5.349 0c-.824-1.19-.766-2.082.365-3.194 1.13-1.112 1.789-2.738 1.789-2.738s.246-.945.806-.858.97 1.499-.202 2.362c-1.173.864.233 1.45.685.64.451-.812 1.683-2.896 2.322-3.295s1.089-.175.938.647-2.822 2.813-2.562 3.244 1.176-.506 1.176-.506 2.866-2.567 3.49-1.898-.473 1.23-2.037 2.16c-1.564.932-1.686 1.178-1.464 1.53s3.675-2.511 4-1.297c.323 1.214-3.524 1.567-3.287 2.405.238.839 2.71-1.587 3.216-.642.506.946-3.49 2.056-3.522 2.064-1.29.33-4.568 1.028-5.713-.624"/></symbol>
   </svg>
 
-  <section class="premiere" id="premiere" aria-label="Talus 4 premiere">
-    <video class="sky" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
-    <button class="skip-intro" type="button" hidden>Skip intro</button>
-    <div class="premiere-copy" aria-live="polite">
-      <p class="teaser">Let the planets align.</p>
-      <div class="film" hidden>
-        <h2>Talus 4</h2>
-        <button type="button" class="watch" aria-haspopup="dialog">
-          <span class="watch-label">Watch trailer</span>
-        </button>
-      </div>
-    </div>
-    <a class="premiere-skip" href="#generate">Talus 3 generator
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5 8 11 14 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="Talus home">
+      <img src="assets/tersa-mark-white.png" alt="" width="29" height="29" />
+      <span class="wordmark">Tersa</span>
     </a>
-    <dialog aria-label="Talus 4 trailer">
-      <button type="button" aria-label="Close trailer" autofocus>
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-      </button>
-      <video controls playsinline preload="none" aria-label="Talus 4" aria-describedby="film-description"></video>
-      <p id="film-description" hidden>Glowing contours become snowy peaks under a copper planet. A terrain tile measures 4.096 km on each side. Water covers 30%, 50% and 70% of three coastal maps. The camera pulls back to reveal a planet made of 1,984 tiles. The film ends with Talus 4 and the GitHub project osfv/talus. Instrumental music plays throughout.</p>
-      <p class="film-error" role="alert" hidden>The trailer couldn’t play. <a>Open the video directly</a></p>
-    </dialog>
-  </section>
-
-  <header>
-    <a class="brand" href="./" aria-label="Talus home"><span class="wordmark">Talus</span></a>
     <nav aria-label="Main">
       <a class="generator-link" href="#generate">Generator</a>
+      <a href="#gallery">Gallery</a>
       <a href="#how">How it works</a>
       <a href="#use">Engines</a>
       <a class="ext" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg><span>GitHub</span></a>
-      <a class="ext" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf" /></svg><span>Hugging Face</span></a>
-      <a class="tersa" href="https://tersa.tech/" aria-label="Tersa"><img src="assets/tersa-mark-white.png" width="20" height="20" alt="" /><span>Tersa</span></a>
+      <a class="download-link" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener">Get the model
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </a>
     </nav>
   </header>
 
   <main>
-    <section class="hero">
-      <div class="hero-copy reveal">
-        <h1>Terrain <span>from <span class="noise">noise.</span></span></h1>
-        <p class="lede">Talus 3 is a small diffusion model that draws 4&nbsp;km heightmaps for games, right here in your browser.</p>
-        <div class="ctas">
-          <a class="btn primary" href="#generate" data-generate>Generate terrain</a>
-          <a class="btn" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>Star on GitHub</a>
-          <a class="btn" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf" /></svg>Like on Hugging Face</a>
+    <section class="premiere" id="premiere" aria-label="Talus 4">
+      <video class="sky" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      <div class="premiere-copy">
+        <p class="teaser" hidden>The planets didnt align yet..</p>
+        <div class="film">
+          <h1>Talus 4</h1>
+          <p>Terrain generation for games.</p>
+          <div class="actions">
+            <a class="btn primary" href="#generate" data-generate>Generate terrain
+              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </a>
+            <button type="button" class="watch" id="trailer" aria-haspopup="dialog">
+              <span class="watch-label">Watch trailer</span>
+            </button>
+          </div>
         </div>
       </div>
-      <figure class="hero-view reveal">
-        <canvas id="hero-canvas" tabindex="0" role="img" aria-label="Talus-3 terrain. Drag or use the arrow keys to turn it."></canvas>
-        <figcaption>
-          <span class="mono" id="hero-caption">Talus-3 output</span>
-          <button type="button" class="motion" id="motion" hidden>Pause</button>
-        </figcaption>
-      </figure>
-      <div class="samples" id="samples" role="group" aria-label="Preview sample terrains"></div>
+      <button type="button" class="sky-control" hidden>
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <path class="pause-icon" stroke="currentColor" stroke-width="2.5" d="M6 4v12m8-12v12"/>
+          <path class="replay-icon" fill="none" stroke="currentColor" stroke-width="1.6" d="M3 3v5h5M3 8a7 7 0 1 1 .8 6"/>
+        </svg>
+        <span>Pause</span>
+      </button>
+      <dialog aria-label="Talus 4 trailer">
+        <button type="button" aria-label="Close trailer" autofocus>
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <video controls playsinline preload="none" aria-label="Talus 4" aria-describedby="film-description"></video>
+        <p id="film-description" hidden>Glowing contours become snowy peaks under a copper planet. A terrain tile measures 4.096 km on each side. Water covers 30%, 50% and 70% of three coastal maps. The camera pulls back to reveal a planet made of 1,984 tiles. The film ends with Talus 4 and the GitHub project osfv/talus. Instrumental music plays throughout.</p>
+        <p class="film-error" role="alert" hidden>The trailer couldn’t play. <a>Open the video directly</a></p>
+      </dialog>
     </section>
 
     <section class="gen" id="generate" aria-labelledby="gen-title">
       <div class="gen-head reveal">
-        <h2 id="gen-title">Make a map with Talus 3</h2>
-        <p>Pick a terrain type, set what matters to you and leave the rest on Auto.</p>
+        <h2 id="gen-title" tabindex="-1">Terrain generator</h2>
+        <div class="versions" role="group" aria-label="Generator model">
+          <a data-model="4" href="?model=4#generate">Talus 4</a>
+          <a data-model="3" href="?model=3#generate">Talus 3</a>
+        </div>
       </div>
       <div class="gen-grid">
         <div class="stage reveal">
           <canvas id="gen-canvas" tabindex="0" aria-label="The current map in 3D. Drag or use the arrow keys to turn it."></canvas>
           <span class="rotate-hint" aria-hidden="true">Drag to rotate</span>
+          <span class="map-source" id="collection"></span>
           <div class="progress" id="progress" aria-hidden="true"><span></span></div>
           <div class="stage-bar mono">
             <span id="status" role="status" aria-live="polite">Loading the generator…</span>
@@ -134,7 +134,7 @@
           </fieldset>
           <div class="field row">
             <label for="seed">Seed</label>
-            <input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric" value="209" required />
+            <input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric" value="42" required />
             <button class="btn small" type="button" id="reroll">New seed</button>
           </div>
           <fieldset class="field">
@@ -147,7 +147,7 @@
         <div class="out reveal" id="out" hidden>
           <canvas id="heightmap" class="heightmap" width="64" height="64" role="img" aria-label="Top-down heightmap of the current map"></canvas>
           <div class="out-copy">
-            <p class="out-title" id="out-title">Islands, seed 209</p>
+            <p class="out-title" id="out-title"></p>
             <p class="mono out-meta" id="out-meta">64 x 64 cells, 4,096 m across</p>
           </div>
           <div class="downloads" role="group" aria-label="Download the current map">
@@ -159,9 +159,9 @@
           </div>
         </div>
       </div>
-      <p class="note">Your browser caches the model when storage is available. The maps you make never leave your device.</p>
+      <p class="note">Talus runs in your browser. The preview exaggerates relief. Downloads keep the original heights.</p>
       <aside class="support" id="support" aria-labelledby="support-text" hidden>
-        <p id="support-text">Enjoying Talus? Star it on GitHub and like it on Hugging Face. It helps other people find it.</p>
+        <p id="support-text">Follow Talus on GitHub or Hugging Face.</p>
         <div class="support-links">
           <a class="btn small" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>Star on GitHub</a>
           <a class="btn small" href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf" /></svg>Like on Hugging Face</a>
@@ -170,58 +170,74 @@
       </aside>
     </section>
 
+    <section class="hero" id="gallery" aria-labelledby="sample-title">
+      <div class="hero-copy reveal">
+        <h2 id="sample-title">Mountains</h2>
+        <button type="button" class="use-sample" id="use-sample" disabled>Open in generator
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+      <figure class="hero-view reveal">
+        <canvas id="hero-canvas" tabindex="0" role="img" aria-label="Talus 4 terrain. Drag or use the arrow keys to turn it."></canvas>
+        <figcaption>
+          <span id="hero-caption"></span>
+          <span id="sample-data"></span>
+          <button type="button" class="motion" id="motion" hidden>Pause</button>
+        </figcaption>
+      </figure>
+      <div class="samples" id="samples" role="group" aria-label="Preview sample terrains"></div>
+    </section>
+
     <section class="how" id="how" aria-labelledby="how-title">
-      <h2 id="how-title" class="reveal">From noise to terrain in 25 steps</h2>
-      <ol class="frames reveal" id="frames" aria-label="Island generation at six of the 25 steps"></ol>
+      <h2 id="how-title" class="reveal">How Talus draws a coastline</h2>
+      <ol class="frames reveal" id="frames" aria-label="Six stages of terrain generation"></ol>
       <div class="how-copy reveal">
-        <p>Every map starts as random noise. At each step Talus predicts the clean terrain under the noise, and the sampler keeps a little more of that prediction.</p>
-        <p>We trained the 23M-parameter network from scratch on 45,000 maps from our own procedural generator: layered noise, rivers cutting valleys, and loose rock sliding down to its resting angle. That pile of rock at the foot of a slope is called talus.</p>
-        <p>Here, ONNX Runtime runs the network on WebGPU, or on the CPU when WebGPU is missing. The same seed and settings give the same map.</p>
+        <p>Talus 4 learned the shape of terrain from 42,143 elevation maps of Earth. Each map spans 4.096 km on a side.</p>
+        <p id="step-description">These six frames show one coast taking shape. Starting with noise, Talus refines the heights of all 4,096 cells over 25 steps.</p>
+        <p id="water-description">Here, half the map is water. Talus puts 2,048 cells below sea level. Change the seed to draw a new shoreline with the same amount of water.</p>
       </div>
     </section>
 
-    <section class="numbers" aria-labelledby="numbers-title">
+    <section class="numbers" id="benchmarks" aria-labelledby="numbers-title">
       <div class="big reveal">
-        <p class="num" id="numbers-title">80.3</p>
-        <p>Talus-3's average over nine scores on held-out test maps. A score of 100 would mean its maps can't be told apart from the procedural terrain it learned from.</p>
-        <a href="https://github.com/osfv/talus/blob/master/docs/TALUS3_SCORECARD.md" target="_blank" rel="noopener">Read the scorecard</a>
+        <h2 id="numbers-title">Earth64 results</h2>
+        <p>Talus 4 averaged <strong>80.83 out of 100</strong> across nine measures. We tested the Python model on 1,419 requests. The browser uses lower precision and a different random seed sequence.</p>
+        <a href="https://github.com/osfv/talus#results" target="_blank" rel="noopener">Read the results</a>
       </div>
       <dl class="scores reveal">
-        <div><dt>Playability</dt><dd class="value">99.9</dd><dd>Walkable routes as often as real maps.</dd></div>
-        <div><dt>Clean detail</dt><dd class="value">99.4</dd><dd>No excess pits or bumps.</dd></div>
-        <div><dt>Control</dt><dd class="value">92.1</dd><dd>Measured relief, slope and water stay close to what you asked for.</dd></div>
-        <div><dt>Realism</dt><dd class="value">66.2</dd><dd>25 terrain statistics compared with real maps.</dd></div>
-        <div><dt>Spectrum</dt><dd class="value">11.0</dd><dd>Fine detail is off: too smooth on mountains, too grainy on plains. This is the next fix.</dd></div>
+        <div><dt>Heights</dt><dd class="value">98.88</dd><dd>Distribution of elevations compared with Earth.</dd></div>
+        <div><dt>Control</dt><dd class="value">89.37</dd><dd>How closely the terrain matches the five requested properties.</dd></div>
+        <div><dt>Slopes</dt><dd class="value">75.31</dd><dd>Distribution of gradients across the terrain.</dd></div>
+        <div><dt>Realism</dt><dd class="value">53.67</dd><dd>Agreement across terrain statistics.</dd></div>
+        <div><dt>Spectrum</dt><dd class="value">17.05</dd><dd>Fine detail still varies from real terrain, especially on flatter ground.</dd></div>
       </dl>
     </section>
 
     <section class="use" id="use" aria-labelledby="use-title">
       <div class="use-copy reveal">
-        <h2 id="use-title">Take it into your engine</h2>
-        <p>Every map comes with a JSON file that gives its size and height range. For hundreds of maps, run Talus locally with the Python tool.</p>
-        <pre class="code mono" tabindex="0"><code>git clone https://github.com/osfv/talus
-cd talus &amp;&amp; pip install -e .
-gh release download v3.0.0 -R osfv/talus -p talus-3.pt -D checkpoints
-nullscape sample --checkpoint talus-3 --archetype ridges \
-    --n 64 --formats png16,r16,obj --unity</code></pre>
+        <h2 id="use-title">Engine exports</h2>
+        <p>Download the Info file with your map to save its scale, seed and settings. To generate terrain locally, install the <a href="https://huggingface.co/osfv/talus">Talus 4 package</a> and run this command from its folder.</p>
+        <pre class="code mono" tabindex="0"><code>python -m nullscape.cli sample --checkpoint checkpoints/talus-4.pt \
+  --archetype coastal --prop water_fraction=0.5 --seeds 42</code></pre>
       </div>
       <dl class="engines reveal">
-        <div><dt>Unity</dt><dd>Terrain, Import Raw: 65 x 65, 16-bit, Windows byte order. Set the terrain to 4,032 m wide and 1,200 m high.</dd></div>
-        <div><dt>Unreal and Godot</dt><dd>Use the 16-bit PNG as a landscape or terrain heightmap and scale its height to 1,200 m.</dd></div>
-        <div><dt>Blender</dt><dd>Import the OBJ. It is in meters with Y up.</dd></div>
+        <div><dt>Unity</dt><dd>Import Unity RAW as 65 × 65, 16-bit, little-endian. The distance between the first and last sample is 4,032 m.</dd></div>
+        <div><dt>Unreal and Godot</dt><dd>Use the 16-bit grayscale PNG as a heightmap. <span data-engine="4">The full range spans 9,500 m, from −500 m to 9,000 m.</span><span data-engine="3" hidden>The full range spans 1,200 m, starting at 0 m.</span></dd></div>
+        <div><dt>Blender</dt><dd>Import the OBJ mesh in metres with Y up. The height scale is already applied.</dd></div>
       </dl>
     </section>
   </main>
 
   <footer>
     <a class="foot-home" href="https://tersa.tech/">Made by Tersa</a>
-    <span class="mono">Talus-3, Apache-2.0</span>
+    <span class="mono">Talus 4 · Apache 2.0</span>
     <div class="foot-links">
       <a href="https://github.com/osfv/talus" target="_blank" rel="noopener">GitHub</a>
       <a href="https://huggingface.co/osfv/talus" target="_blank" rel="noopener">Hugging Face</a>
       <a href="https://tersa.tech/privacy/">Privacy</a>
       <a href="https://tersa.tech/imprint/">Imprint</a>
     </div>
+    <small>Earth data and derived examples produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small>
   </footer>
 </body>
 </html>

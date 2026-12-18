@@ -6,55 +6,52 @@ export function phaseAt(now) {
 }
 
 function playScene(section, phase) {
-  const alignment = phase === "film";
-  const cue = alignment ? 4.65 : 3.4;
+  const film = phase === "film";
   const clip = section.querySelector(".sky");
-  const skip = section.querySelector(".skip-intro");
+  const control = section.querySelector(".sky-control");
   const events = new AbortController();
   const { signal } = events;
-  let fallback;
-  const reveal = () => {
-    clearTimeout(fallback);
-    if (section.classList.contains("caption")) return;
-    section.classList.add("caption");
-    if (alignment) {
-      section.querySelector(".teaser").hidden = true;
-      section.querySelector(".film").hidden = false;
-      const watch = section.querySelector(".watch");
-      setupWatch(watch);
-      if (skip === document.activeElement) watch.focus();
-      skip.hidden = true;
-    }
-  };
   const still = () => {
     if (signal.aborted) return;
     clip.pause();
-    section.classList.add("still");
-    reveal();
+    control.hidden = true;
+    section.classList.remove("running");
+    section.classList.add("still", "caption");
     events.abort();
   };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData) {
+  const shared = location.hash === "#generate" || new URLSearchParams(location.search).has("seed");
+  if (shared || matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData) {
     still();
     return;
   }
-  // Cue against the movie clock. Don't leave a stalled connection on a blank frame.
-  const guard = () => { clearTimeout(fallback); fallback = setTimeout(still, 5000); };
-  skip.hidden = !alignment;
-  skip.addEventListener("click", still, { signal });
-  clip.addEventListener("playing", () => section.classList.add("running"), { signal });
-  clip.addEventListener("timeupdate", () => {
-    if (clip.currentTime < cue) guard();
-    else reveal();
+  const action = (name) => {
+    control.hidden = false;
+    control.dataset.action = name.toLowerCase();
+    control.querySelector("span").textContent = name;
+    control.setAttribute("aria-label", name + " sky animation");
+  };
+  const start = () => clip.play().catch(still);
+  clip.addEventListener("playing", () => {
+    section.classList.add("running");
+    action("Pause");
+  }, { signal });
+  clip.addEventListener("pause", () => action(clip.ended ? "Replay" : "Resume"), { signal });
+  clip.addEventListener("ended", () => action("Replay"), { signal });
+  if (!film) clip.addEventListener("timeupdate", () => {
+    if (clip.currentTime >= 3.4) section.classList.add("caption");
+  }, { signal });
+  control.addEventListener("click", () => {
+    if (clip.paused) start();
+    else clip.pause();
   }, { signal });
   clip.addEventListener("error", still, { signal });
   clip.muted = true;
-  clip.src = alignment ? "assets/launch/align.mp4" : "assets/launch/rise.mp4";
-  guard();
-  clip.play().catch(still);
+  clip.src = film ? "assets/launch/transit.mp4" : "assets/launch/rise.mp4";
+  start();
   return () => {
     events.abort();
-    clearTimeout(fallback);
     clip.pause();
+    control.hidden = true;
   };
 }
 
@@ -105,8 +102,9 @@ function setupPlayer(section) {
     error.hidden = false;
   };
   player.addEventListener("error", showError);
-  section.querySelector(".film button").addEventListener("click", () => {
+  section.querySelector(".watch").addEventListener("click", () => {
     dialog.showModal();
+    section.querySelector(".sky").pause();
     error.hidden = true;
     if (!player.src || player.error) player.src = "assets/launch/atlas.mp4";
     player.play().catch(showError);
@@ -116,35 +114,40 @@ function setupPlayer(section) {
 }
 
 export function startPremiere(section) {
-  // Shared map links should go straight to their terrain, without loading an intro.
-  if (location.hash === "#generate" || new URLSearchParams(location.search).has("seed")) {
-    section.hidden = true;
-    return;
+  const header = document.querySelector(".masthead");
+  const pin = () => header.classList.toggle("pinned", scrollY > 24);
+  pin();
+  window.addEventListener("scroll", pin, { passive: true });
+
+  const watch = section.querySelector(".watch");
+  setupPlayer(section);
+  function focusTrailer() {
+    if (location.hash !== "#trailer") return;
+    section.scrollIntoView({ block: "start", behavior: "instant" });
+    watch.focus({ preventScroll: true });
   }
-  const teaser = section.querySelector(".teaser");
+  window.addEventListener("hashchange", focusTrailer);
   let timer, stopScene;
   function sync() {
     clearTimeout(timer);
     const now = Date.now(), phase = phaseAt(now);
     if (phase !== section.dataset.phase) {
       stopScene?.();
-      const fadeOut = section.dataset.phase === "sunrise" && section.classList.contains("caption");
       section.classList.remove("running", "still", "caption");
       section.dataset.phase = phase;
-      if (phase === "film") {
-        teaser.hidden = !fadeOut;
-        setupPlayer(section);
-      } else {
-        teaser.textContent = "The planets didnt align yet..";
-      }
+      section.querySelector(".teaser").hidden = phase === "film";
+      section.querySelector(".film").hidden = phase !== "film";
       stopScene = playScene(section, phase);
+      if (phase === "film") {
+        setupWatch(watch);
+        focusTrailer();
+      }
     }
     if (phase === "film") {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pageshow", sync);
       return;
     }
-    // Recheck the wall clock on wake. Background tabs can miss the boundary.
     timer = setTimeout(sync, Math.min(PREMIERE - now, 60_000));
   }
   document.addEventListener("visibilitychange", sync);

@@ -1,5 +1,5 @@
-// Engine exports, matching nullscape.export.engine: 16-bit PNG, Unity RAW (.r16, little-endian, resampled to
-// 2^n+1), OBJ in meters, and a JSON sidecar with the physical scale an engine needs.
+// PNG and Unity RAW keep the model's normalized range, even on a nearly flat map.
+// The mesh and sidecar express elevations relative to the dataset's vertical datum.
 
 export const toUint16 = (h) => Uint16Array.from(h, (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535));
 
@@ -68,7 +68,8 @@ export function r16(h, n) {
 }
 
 export function obj(h, n, world) {
-  const cell = world.extent_m / n, z = (x, y) => h[y * n + x] * world.max_height_m;
+  const cell = world.extent_m / n, offset = world.datum_offset_m ?? 0;
+  const z = (x, y) => h[y * n + x] * world.max_height_m - offset;
   const lines = [`# Talus heightmap ${n}x${n}, cell ${cell.toFixed(3)} m`];
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) lines.push(`v ${((x + 0.5) * cell).toFixed(3)} ${z(x, y).toFixed(3)} ${((y + 0.5) * cell).toFixed(3)}`);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -89,12 +90,15 @@ export function obj(h, n, world) {
 // from the first to the last sample (footprint) is one cell less than the extent; resampling keeps it.
 export function sidecar(n, world, files, source) {
   const footprint = (world.extent_m / n) * (n - 1);
+  const offset = world.datum_offset_m ?? 0;
   const perFile = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, { ...f, cell_size_m: footprint / (f.resolution - 1) }]));
   return new Blob([JSON.stringify({
-    extent_m: world.extent_m, footprint_m: footprint, max_height_m: world.max_height_m, min_height_m: 0,
-    sea_level: world.sea_level, sea_level_m: world.sea_level * world.max_height_m,
-    encoding: "uint16 = round(h * 65535); height_m = h * max_height_m", byte_order_r16: "little-endian",
-    files: perFile, source,
+    extent_m: world.extent_m, footprint_m: footprint, max_height_m: world.max_height_m, min_height_m: -offset,
+    ...(offset ? { datum_offset_m: offset, max_elevation_m: world.max_height_m - offset } : {}),
+    sea_level: world.sea_level, sea_level_m: world.sea_level * world.max_height_m - offset,
+    encoding: "uint16 = round(h * 65535); height_m = h * max_height_m" + (offset ? " - datum_offset_m" : ""),
+    byte_order_r16: "little-endian",
+    files: perFile, source: { model: offset ? "Talus-4" : "Talus-3", ...source },
   }, null, 2)], { type: "application/json" });
 }
 

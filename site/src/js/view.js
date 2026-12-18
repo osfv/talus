@@ -1,23 +1,52 @@
-// 1-bit terrain viewer: a WebGL2 block diagram of one heightmap, lit, contoured every 50 m and dithered against
-// blue noise into two colors at a low internal resolution. Heights live in a texture, so live denoising only
-// uploads 64x64 floats per step. Morphs between maps by blending two height textures.
+// The two previews share a grid and a pair of height textures for live sampling and gallery transitions.
+// Talus 3 keeps its 1-bit contours. Earth64 uses hill shading and a water plane at the model's threshold.
+
+const EARTH_LIGHT = [-1, 0.47, -0.5];
+const BASE = -0.06;
+
+function earthScale(h, world) {
+  // Work in local coordinates so a high plateau stays in frame. Only the preview exaggerates relief.
+  const floor = Math.max(world.sea_level, Math.min(...h)), peak = Math.max(floor, ...h);
+  const relief = (peak - floor) * world.max_height_m;
+  const span = Math.min(0.38, 0.036 + 0.009 * Math.sqrt(relief)) * Math.min(1, relief);
+  const scale = peak > floor ? span / (peak - floor) : 1;
+  const summit = peak * world.max_height_m - world.datum_offset_m;
+  const alpine = Math.max(0, Math.min(1, (summit + relief * 0.75 - 650) / 1350));
+  return { span, alpine, floor, scale };
+}
 
 const VS = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uA, uB;
 uniform float uMix, uK, uSea, uBase;
+uniform bool uEarth;
 uniform mat4 uMVP;
 uniform int uN;
-out vec3 vNormal;
+out vec3 vNormal, vPosition;
+out vec2 vExposure;
 out float vH, vWater, vSide;
 float H(ivec2 p) {
   p = clamp(p, ivec2(0), ivec2(uN - 1));
   return mix(texelFetch(uA, p, 0).r, texelFetch(uB, p, 0).r, uMix);
 }
 vec3 pos(ivec2 p, float h) { return vec3(vec2(p) / float(uN - 1) - 0.5, max(h, uSea) * uK).xzy; }
+// Trace the skyline toward the setting sun. Extra samples across the slope darken narrow ravines.
+float rise(ivec2 p, ivec2 offset, float h) {
+  return (max(H(p + offset), 0.0) - h) * float(uN - 1) / length(vec2(offset));
+}
+vec2 exposure(ivec2 p, float h) {
+  float horizon = -1.0;
+  for (int d = 2; d <= 32; d *= 2) {
+    horizon = max(horizon, rise(p, ivec2(-d, -d / 2), h));
+  }
+  float valley = rise(p, ivec2(3, 0), h) + rise(p, ivec2(-3, 0), h)
+               + rise(p, ivec2(0, 3), h) + rise(p, ivec2(0, -3), h);
+  return vec2(1.0 - smoothstep(0.25, 0.62, horizon), clamp(0.95 - 0.32 * valley, 0.37, 1.0));
+}
 void main() {
   int n = uN * uN, id = gl_VertexID;
+  vExposure = vec2(1.0);
   if (id < n) {
     ivec2 p = ivec2(id % uN, id / uN);
     float h = H(p), step = 2.0 / float(uN - 1);
@@ -25,7 +54,9 @@ void main() {
     float dz = (max(H(p + ivec2(0, 1)), uSea) - max(H(p - ivec2(0, 1)), uSea)) * uK / step;
     vNormal = normalize(vec3(-dx, 1.0, -dz));
     vH = h; vWater = h < uSea ? 1.0 : 0.0; vSide = 0.0;
-    gl_Position = uMVP * vec4(pos(p, h), 1.0);
+    vPosition = pos(p, h);
+    if (uEarth) vExposure = exposure(p, max(h, 0.0));
+    gl_Position = uMVP * vec4(vPosition, 1.0);
     return;
   }
   // skirt: the four sides of the block, top edge on the terrain, bottom edge at uBase
@@ -35,6 +66,7 @@ void main() {
   if (s % 2 == 1) q.y = uBase;
   vNormal = side == 0 ? vec3(0, 0, -1) : side == 1 ? vec3(1, 0, 0) : side == 2 ? vec3(0, 0, 1) : vec3(-1, 0, 0);
   vH = H(p); vWater = 0.0; vSide = 1.0;
+  vPosition = q;
   gl_Position = uMVP * vec4(q, 1.0);
 }`;
 
@@ -42,13 +74,61 @@ const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uNoise;
 uniform vec3 uInk, uBg, uLight;
+uniform bool uEarth;
+uniform vec3 uEye;
+uniform float uSpan, uAlpine, uScale;
 uniform float uMaxH, uSea;
-in vec3 vNormal;
+in vec3 vNormal, vPosition;
+in vec2 vExposure;
 in float vH, vWater, vSide;
 out vec4 color;
+vec3 earth(vec3 n) {
+  vec3 view = normalize(uEye - vPosition);
+  float altitude = clamp(vPosition.y / max(0.001, uSpan), 0.0, 1.0);
+  if (vSide > 0.5) {
+    float depth = max(vH, 0.0) - vPosition.y;
+    float strata = texture(uNoise, vec2(vPosition.x + vPosition.z, 7.0 * vPosition.y)).r;
+    return vec3(0.045, 0.054, 0.076) + vec3(0.16, 0.14, 0.13) *
+           exp(-depth * 14.0) * (0.52 + strata * 0.18 + 0.75 * max(dot(n, uLight), 0.0));
+  }
+  vec2 uv = vPosition.xz;
+  // Interpolate signed heights, not the binary vertex mask, at the water's edge.
+  float elevation = vH * uMaxH / uScale;
+  float coast = 1.0 - smoothstep(0.0, max(0.001, fwidth(elevation) * 1.5), abs(elevation));
+  if (elevation < 0.0) {
+    float shallow = 1.0 - smoothstep(0.0, 0.8, -elevation);
+    float grazing = pow(1.0 - max(view.y, 0.0), 3.0);
+    float ripple = texture(uNoise, vec2(uv.x + uv.y, 7.0 * (uv.y - uv.x))).r;
+    vec3 water = mix(vec3(0.062, 0.13, 0.20), vec3(0.19, 0.36, 0.42), shallow);
+    float reflection = pow(max(dot(normalize(-view.xz), normalize(uLight.xz)), 0.0), 32.0);
+    vec3 glint = vec3(1.0, 0.76, 0.47) * reflection * (0.07 + grazing) * (0.1 + 1.45 * ripple);
+    return (water + glint) * (0.65 + 0.35 * vExposure.x) + vec3(0.57, 0.71, 0.83) *
+           (grazing + 0.043 * ripple + 0.22 * coast);
+  }
+  float fleck = texture(uNoise, uv * 6.1).r - 0.5;
+  float ledge = texture(uNoise, vec2(uv.x + 0.41 * uv.y, uv.y - 0.41 * uv.x) + n.xz * 0.08).r - 0.5;
+  float rockFace = smoothstep(0.16, 0.55, 1.0 - n.y - 0.2 * ledge - 0.12 * fleck);
+  float snow = uAlpine * smoothstep(0.2, 0.78,
+      altitude + 0.84 * (n.y - 0.76) + 0.18 * ledge + 0.16 * fleck) * (1.0 - 0.83 * rockFace);
+  vec3 rock = mix(vec3(0.28, 0.27, 0.26), vec3(0.75, 0.72, 0.67), n.y * 0.6 + altitude * 0.4);
+  vec3 mineral = mix(rock, vec3(1.0, 0.99, 0.97), snow);
+  float sun = max(dot(n, uLight), 0.0) * vExposure.x;
+  float rim = pow(1.0 - clamp(dot(view, n), 0.0, 1.0), 3.0);
+  vec3 sky = vec3(0.29, 0.43, 0.59) * (0.54 + 0.46 * n.y) * vExposure.y;
+  vec3 lit = mineral * (sky + vec3(1.14, 0.79, 0.51) * sun);
+  lit *= 0.95 + 0.10 * altitude + (0.06 + 0.25 * rockFace) * ledge + 0.09 * fleck;
+  lit += rim * vec3(0.10, 0.14, 0.20) * vExposure.y;
+  // Roll off sunlit snow without clipping the warm highlights to white.
+  float high = max(lit.r, max(lit.g, lit.b));
+  return high < 0.75 ? lit : lit * (1.0 - 0.25 * exp(-4.0 * (high - 0.75))) / high;
+}
 void main() {
   float t = texelFetch(uNoise, ivec2(gl_FragCoord.xy) & 63, 0).r;
   vec3 n = normalize(vNormal);
+  if (uEarth) {
+    color = vec4(earth(n) + (t - 0.5) * 0.022, 1.0);
+    return;
+  }
   float lum;
   if (vSide > 0.5) {
     lum = 0.06 + 0.32 * max(dot(n, uLight), 0.0);
@@ -78,6 +158,17 @@ function perspective(fov, aspect, near, far) {
   const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
   return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
 }
+
+// Project a bounding cylinder around the square tile. Its radius covers every camera yaw,
+// so the orbit keeps the entire model in view without zooming in and out at each corner.
+function fitTile(span, target, pitch, fov, aspect) {
+  const radius = Math.SQRT1_2, f = 1 / (0.9 * Math.tan(fov / 2));
+  const s = Math.sin(pitch), c = Math.cos(pitch), high = span - target, low = BASE - target;
+  const top = high * (s + c * f) + radius * Math.abs(s * f - c);
+  const bottom = (s - c * f) * (s > c * f ? high : low) + radius * (s * f + c);
+  const sides = high * s + radius * Math.hypot(c, f / aspect);
+  return Math.max(top, bottom, sides);
+}
 function lookAt(eye, at) {
   const sub = (a, b) => a.map((v, i) => v - b[i]), norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -103,10 +194,13 @@ export class TerrainView {
     this.target = target;
     this.reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.autoRotate = autoRotate && !this.reduce;
-    this.yaw = -0.75; this.pitch = 0.62; this.dist = dist;
+    // On a phone the gallery fills the full width, with no copy occupying its left side.
+    const opening = matchMedia("(max-width: 699px)").matches ? 1.96 : 1.25;
+    this.yaw = panorama && world.datum_offset_m ? opening : -0.75;
+    this.pitch = 0.62; this.dist = dist;
     this.mix = 1; this.morph = null; this.visible = true; this.dirty = true;
     // Pausing, dragging or reduced motion can leave a single frame on screen indefinitely.
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+    const gl = canvas.getContext("webgl2", { antialias: !!world.datum_offset_m, alpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
     const prog = gl.createProgram();
@@ -115,7 +209,8 @@ export class TerrainView {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(["uA", "uB", "uMix", "uK", "uSea", "uBase", "uMVP", "uN", "uNoise", "uInk", "uBg", "uLight", "uMaxH"]
+    this.u = Object.fromEntries(["uA", "uB", "uMix", "uK", "uSea", "uBase", "uMVP", "uN", "uNoise", "uInk", "uBg", "uLight", "uMaxH",
+      "uEarth", "uEye", "uSpan", "uAlpine", "uScale"]
       .map((n) => [n, gl.getUniformLocation(prog, n)]));
     const N = this.N, idx = [];
     for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) {
@@ -140,11 +235,14 @@ export class TerrainView {
       gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, w, 0, format, type, data);
       return t;
     };
-    const flat = new Float32Array(N * N).fill(world.sea_level);
+    const flat = new Float32Array(N * N).fill(world.datum_offset_m ? 0 : world.sea_level);
     this.texA = tex(gl.RED, gl.FLOAT, N, flat, gl.R32F);
     this.texB = tex(gl.RED, gl.FLOAT, N, flat, gl.R32F);
     this.texNoise = tex(gl.RED, gl.UNSIGNED_BYTE, 64, noise, gl.R8);
-    this.current = flat;
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.current = this.previous = { heights: flat, span: 0, alpine: 0, scale: 1 };
     this.setColors([242, 242, 242], [4, 4, 4]);
     this.bindPointer();
     this.observer = new ResizeObserver(() => this.resize());
@@ -168,15 +266,16 @@ export class TerrainView {
   setColors(ink, bg) { this.ink = ink.map((v) => v / 255); this.bg = bg.map((v) => v / 255); this.dirty = true; this.kick(); }
 
   resize() {
-    // internal resolution of about `texels` across, in whole device pixels, for the chunky 1-bit look
+    // Keep an integer number of display pixels per dot for the 1-bit preview.
     const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     const wide = this.panorama, fine = this.detail?.matches;
-    const across = wide ? 1024 : fine ? 740 : this.texels;
+    const earth = !!this.world.datum_offset_m;
+    const across = earth ? 1600 : wide ? 1024 : fine ? 740 : this.texels;
     // Width alone overallocates on tall tablets and high-density phones in landscape.
     // Keep an integer number of display pixels per dot even when limiting the area.
     const pixelLimit = matchMedia("(pointer: coarse)").matches ? 600_000 : 1_500_000;
     const minScale = Math.ceil(dpr * Math.sqrt(r.width * r.height / pixelLimit));
-    const scale = Math.max(minScale, wide || fine ? 1 : 2, Math.round(r.width * dpr / across));
+    const scale = Math.max(minScale, earth || wide || fine ? 1 : 2, Math.round(r.width * dpr / across));
     const w = Math.max(1, Math.round((r.width * dpr) / scale)), h = Math.max(1, Math.round((r.height * dpr) / scale));
     if (this.canvas.width === w && this.canvas.height === h) return;
     this.canvas.width = w;
@@ -192,16 +291,25 @@ export class TerrainView {
   }
 
   // Show heights immediately, or morph to them over `ms` milliseconds.
-  set(h, ms = 0) {
-    const next = h instanceof Float32Array ? h : Float32Array.from(h);
+  set(h, ms = 0, world = this.world) {
+    const changed = !!world.datum_offset_m !== !!this.world.datum_offset_m;
+    this.world = world;
+    if (changed) {
+      this.resize();
+      ms = 0;
+    }
+    const next = world.datum_offset_m ? earthScale(h, world) : { span: 0, alpine: 0, scale: 1 };
+    next.heights = world.datum_offset_m ? Float32Array.from(h, (v) => (v - next.floor) * next.scale)
+      : h instanceof Float32Array ? h : Float32Array.from(h);
     if (!ms || this.reduce) {
-      this.upload(this.texB, next);
+      this.previous = next;
       this.mix = 1; this.morph = null;
     } else {
-      this.upload(this.texA, this.current);
-      this.upload(this.texB, next);
+      this.previous = this.current;
+      this.upload(this.texA, this.previous.heights);
       this.mix = 0; this.morph = { t0: performance.now(), ms };
     }
+    this.upload(this.texB, next.heights);
     this.current = next;
     this.dirty = true;
     this.kick();
@@ -248,7 +356,7 @@ export class TerrainView {
     this.last = time;
     if (this.morph) {
       const p = Math.max(0, Math.min(1, (time - this.morph.t0) / this.morph.ms));
-      this.mix = p < 1 ? Math.floor(p * 12) / 12 : 1;  // stepped, like the rest of the Tersa motion
+      this.mix = this.world.datum_offset_m ? p * p * (3 - 2 * p) : Math.floor(p * 12) / 12;
       if (p >= 1) this.morph = null;
       this.dirty = true;
     }
@@ -267,23 +375,35 @@ export class TerrainView {
     gl.useProgram(this.prog);
     gl.bindVertexArray(this.vao);
     const wide = this.panorama;
-    const k = (world.max_height_m / world.extent_m) * (wide ? 2.85 : this.exaggeration);
+    const earth = !!world.datum_offset_m;
+    const blend = (key) => this.previous[key] * (1 - this.mix) + this.current[key] * this.mix;
+    const span = blend("span");
+    const k = earth ? 1 : (world.max_height_m / world.extent_m) * (wide ? 2.85 : this.exaggeration);
     // Leave room for the near corner of the block as the camera tilts overhead.
     const pitch = wide ? this.pitch * 0.6 : this.pitch;
-    const dist = wide ? 1.1 : this.dist ?? 1.98 + 0.64 * Math.sin(pitch) ** 2;
-    const target = wide ? [0, 0.33, 0] : this.detail?.matches ? [0, -0.035, 0] : this.target;
-    const eye = [Math.cos(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (wide ? target[1] : 0), Math.sin(this.yaw) * Math.cos(pitch) * dist];
     const aspect = w / h, fov = aspect < 1 ? 0.62 / aspect ** 0.5 : 0.62;
+    let dist = wide ? 1.1 : this.dist ?? 1.98 + 0.64 * Math.sin(pitch) ** 2;
+    let target = wide ? [0, 0.33, 0] : this.detail?.matches ? [0, -0.035, 0] : this.target;
+    if (earth) {
+      target = [0, wide ? span * 0.56 : span * 0.4 - 0.156, 0];
+      dist = wide ? 0.89 : fitTile(span, target[1], pitch, fov, aspect);
+    }
+    const eye = [Math.cos(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + (wide || earth ? target[1] : 0), Math.sin(this.yaw) * Math.cos(pitch) * dist];
     gl.uniformMatrix4fv(u.uMVP, false, mul(perspective(fov, aspect, 0.1, 10), lookAt(eye, target)));
     gl.uniform1f(u.uMix, this.mix);
     gl.uniform1f(u.uK, k);
-    gl.uniform1f(u.uSea, world.sea_level);
-    gl.uniform1f(u.uBase, -0.06);
+    gl.uniform1f(u.uSea, earth ? 0 : world.sea_level);
+    gl.uniform1i(u.uEarth, earth);
+    gl.uniform1f(u.uSpan, span);
+    gl.uniform1f(u.uScale, blend("scale"));
+    gl.uniform1f(u.uAlpine, blend("alpine"));
+    gl.uniform3fv(u.uEye, eye);
+    gl.uniform1f(u.uBase, BASE);
     gl.uniform1f(u.uMaxH, world.max_height_m);
     gl.uniform1i(u.uN, this.N);
     gl.uniform3fv(u.uInk, this.ink);
     gl.uniform3fv(u.uBg, this.bg);
-    const L = [-0.5, 0.75, -0.42], l = Math.hypot(...L);
+    const L = earth ? EARTH_LIGHT : [-0.5, 0.75, -0.42], l = Math.hypot(...L);
     gl.uniform3fv(u.uLight, L.map((v) => v / l));
     [this.texA, this.texB, this.texNoise].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1); gl.uniform1i(u.uNoise, 2);
@@ -291,13 +411,57 @@ export class TerrainView {
   }
 }
 
-// The gallery compares the same rows of each sample at a common vertical scale.
-export function drawProfile(canvas, heights, N, sea) {
+// The step strip and browsers without WebGL use the same top-down hill shade.
+export function drawFallback(canvas, h, world, noise, scale = 3) {
+  const N = world.resolution, M = N * scale, sea = world.sea_level;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  if (canvas.width !== M || canvas.height !== M) canvas.width = canvas.height = M;
+  const img = ctx.createImageData(M, M);
+  const earth = world.datum_offset_m ? earthScale(h, world) : null;
+  const at = (x, y) => h[Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))];
+  const L = earth ? EARTH_LIGHT : [-0.55, 0.62, -0.56], length = Math.hypot(...L);
+  const k = earth ? earth.scale * (N - 1) : (world.max_height_m / (world.extent_m / N)) * 1.6;
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+    const gx = (x + 0.5) / scale - 0.5, gy = (y + 0.5) / scale - 0.5, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+    const v = (a, b) => at(ix + a, iy + b);
+    const sample = (a, b) => (v(a, b) * (1 - fx) + v(a + 1, b) * fx) * (1 - fy)
+      + (v(a, b + 1) * (1 - fx) + v(a + 1, b + 1) * fx) * fy;
+    const hv = sample(0, 0), i = (y * M + x) * 4, grain = noise[(y & 63) * 64 + (x & 63)];
+    const point = earth ? sample : v;
+    const dx = (Math.max(sea, point(1, 0)) - Math.max(sea, point(-1, 0))) * k / 2;
+    const dy = (Math.max(sea, point(0, 1)) - Math.max(sea, point(0, -1))) * k / 2;
+    const l = Math.hypot(dx, 1, dy), sun = Math.max(0, (-dx * L[0] + L[1] - dy * L[2]) / l / length);
+    if (!earth) {
+      let lum = 0.05 + 0.95 * Math.pow(sun, 1.4);
+      if (hv < sea) lum = 0.3 - Math.min(1, (sea - hv) * 12) * 0.26;
+      else if ((hv - sea) * world.max_height_m < 6) lum = 1;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = lum * 255 > grain ? 242 : 4;
+    } else if (hv < sea) {
+      const shallow = Math.max(0, 1 - (sea - hv) * world.max_height_m / 3);
+      img.data[i] = 18 + 34 * shallow;
+      img.data[i + 1] = 41 + 56 * shallow;
+      img.data[i + 2] = 57 + 58 * shallow;
+    } else {
+      const altitude = (hv - earth.floor) * earth.scale / Math.max(earth.span, 0.001);
+      const albedo = 0.34 + 0.25 / l + altitude * (0.12 + 0.31 * earth.alpine) + grain / 2500;
+      img.data[i] = (59 + 278 * sun) * albedo;
+      img.data[i + 1] = (85 + 187 * sun) * albedo;
+      img.data[i + 2] = (113 + 115 * sun) * albedo;
+    }
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+export function drawProfile(canvas, heights, N, sea, world) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   canvas.width = 352;
   canvas.height = 112;
-  const floor = Math.max(sea, Math.min(...heights));
+  const earth = world?.datum_offset_m ? earthScale(heights, world) : null;
+  const floor = earth?.floor ?? Math.max(sea, Math.min(...heights));
+  const scale = earth ? earth.scale * 178 : 135;
   ctx.strokeStyle = "#f2f2f2";
   ctx.fillStyle = "#040404";
   ctx.lineWidth = 1.5;
@@ -305,7 +469,7 @@ export function drawProfile(canvas, heights, N, sea) {
     ctx.beginPath();
     for (let x = 0; x < N; x++) {
       const h = Math.max(sea, heights[y * N + x]) - floor;
-      ctx.lineTo(x * canvas.width / (N - 1), 68 + y * 0.65 - h * 135);
+      ctx.lineTo(x * canvas.width / (N - 1), 68 + y * 0.65 - h * scale);
     }
     ctx.stroke();
     ctx.lineTo(canvas.width, canvas.height);
@@ -314,14 +478,17 @@ export function drawProfile(canvas, heights, N, sea) {
   }
 }
 
-// Grayscale top-down heightmap, the same pixels the PNG export holds.
-export function drawHeightmap(canvas, h, N) {
+// Stretch Earth64 thumbnails locally so low-relief tiles remain legible at 8 bits.
+export function drawHeightmap(canvas, h, N, world) {
   canvas.width = N; canvas.height = N;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const img = ctx.createImageData(N, N);
+  const low = world?.datum_offset_m ? Math.min(...h) : 0;
+  const range = world?.datum_offset_m ? Math.max(...h) - low : 1;
   for (let i = 0; i < N * N; i++) {
-    const v = Math.round(Math.min(1, Math.max(0, h[i])) * 255);
+    const value = range ? (h[i] - low) / range : h[i];
+    const v = Math.round(Math.min(1, Math.max(0, value)) * 255);
     img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
     img.data[i * 4 + 3] = 255;
   }

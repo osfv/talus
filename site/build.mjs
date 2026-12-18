@@ -1,19 +1,42 @@
-// Builds dist/: the static site, the browser model files, and the ONNX Runtime files it loads on demand.
-// The model comes from public/model (scripts/export_web.py, or the v3.0.0 release assets in CI).
+// Build the static site with one runtime and a separate, on-demand download per model.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const root = new URL("./", import.meta.url), dist = new URL("dist/", root);
-const MODEL = ["talus-3.fp16.onnx", "talus-3.json", "talus-3.prior.bin"];
+const models = [
+  ["talus-4", "public/model/talus-4/", "53d3f0540c6ca384a9d2b0d64518115c7c8b034488f3b437f37e705ee5568ec6"],
+  ["talus-3", "public/model/", "13b4297bd57b2305cfc30cdf934d22fb21bb241703b0565eacd7a76062b6a6d9"],
+];
 
+function checkModel([id, folder, checkpoint]) {
+  const src = new URL(folder, root);
+  const names = [`${id}.json`, `${id}.fp16.onnx`, `${id}.prior.bin`];
+  for (const name of names) {
+    if (!existsSync(new URL(name, src))) throw new Error(`Missing ${folder}${name}. See site/README.md for the model files.`);
+  }
+  const meta = JSON.parse(readFileSync(new URL(names[0], src)));
+  if (meta.name.toLowerCase() !== id || meta.checkpoint_sha256 !== checkpoint ||
+      meta.models.fp16.file !== names[1] || meta.prior.file !== names[2] ||
+      (id === "talus-4" && (meta.world.datum_offset_m !== 500 || !meta.generator_version?.startsWith("earth-")))) {
+    throw new Error(`Incorrect metadata for ${id}`);
+  }
+  const model = readFileSync(new URL(names[1], src));
+  const prior = statSync(new URL(names[2], src)).size;
+  if (createHash("sha256").update(model).digest("hex") !== meta.models.fp16.sha256 ||
+      prior !== (4 * meta.prior.keys + 1) * meta.prior.count) throw new Error(`Corrupt browser files for ${id}`);
+  return { src, names, meta, files: {
+    model: { url: "model/" + names[1], bytes: model.length },
+    prior: { url: "model/" + names[2], bytes: prior },
+  } };
+}
+
+const validated = models.map(checkModel);
 rmSync(dist, { recursive: true, force: true });
 cpSync(new URL("src/", root), dist, { recursive: true });
 mkdirSync(new URL("model/", dist), { recursive: true });
-for (const f of MODEL) {
-  const src = new URL(`public/model/${f}`, root);
-  if (!existsSync(src)) throw new Error(`missing ${src.pathname}: run scripts/export_web.py or download the release assets`);
-  cpSync(src, new URL(`model/${f}`, dist));
+for (const { src, names } of validated) {
+  for (const name of names) cpSync(new URL(name, src), new URL("model/" + name, dist));
 }
 const vendor = new URL("vendor/ort/", dist), ortDist = new URL("node_modules/onnxruntime-web/dist/", root);
 mkdirSync(vendor, { recursive: true });
@@ -26,14 +49,11 @@ function runtime(backend, suffix) {
   writeFileSync(new URL(`${stem}.wasm.gz`, vendor), gz);
   return { url: `vendor/ort/${stem}.wasm.gz`, bytes: gz.length, raw: wasm.length, gzip: true, entry: `vendor/ort/${entry}` };
 }
-const meta = JSON.parse(readFileSync(new URL("model/talus-3.json", dist)));
-const files = {
-  model: { url: "model/talus-3.fp16.onnx", bytes: statSync(new URL("model/talus-3.fp16.onnx", dist)).size },
-  prior: { url: "model/talus-3.prior.bin", bytes: statSync(new URL("model/talus-3.prior.bin", dist)).size },
-  wasm: runtime("webgpu", ".asyncify"),
-};
-const cpu = runtime("wasm", "");
-writeFileSync(new URL("build.json", dist), JSON.stringify({ model: meta.name, version: meta.version, files, cpu }, null, 1));
+const wasm = runtime("webgpu", ".asyncify"), cpu = runtime("wasm", "");
+const manifest = Object.fromEntries(validated.map(({ meta, files }) => [
+  meta.name, { model: meta.name, version: meta.version, files: { ...files, wasm }, cpu },
+]));
+writeFileSync(new URL("build.json", dist), JSON.stringify(manifest, null, 1));
 
 // Pages caches files independently. Give the stylesheet and every module in
 // the page and worker the same revision. Relative imports don't inherit a
@@ -54,5 +74,7 @@ for (const path of pagesAndModules) {
 
 writeFileSync(new URL("CNAME", dist), "talus.tersa.tech\n");
 if (process.argv.includes("--video")) cpSync(new URL("tools/video/", root), new URL("video/", dist), { recursive: true });  // local only
-const total = Object.values(files).reduce((a, f) => a + f.bytes, 0);
-console.log(`dist/ built; first-run download ${(total / 1e6).toFixed(1)} MB WebGPU, ${((total - files.wasm.bytes + cpu.bytes) / 1e6).toFixed(1)} MB CPU`);
+for (const { model, files } of Object.values(manifest)) {
+  const bytes = files.model.bytes + files.prior.bytes;
+  console.log(`${model} first download: ${((bytes + wasm.bytes) / 1e6).toFixed(1)} MB WebGPU, ${((bytes + cpu.bytes) / 1e6).toFixed(1)} MB CPU`);
+}
