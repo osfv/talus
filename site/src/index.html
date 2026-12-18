@@ -11,17 +11,24 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Talus by Tersa" />
   <meta property="og:url" content="https://talus.tersa.tech/" />
-  <meta property="og:title" content="Talus: terrain from noise" />
-  <meta property="og:description" content="A small diffusion model for game heightmaps. It runs in your browser." />
-  <meta property="og:image" content="https://talus.tersa.tech/assets/og.png" />
-  <meta property="og:image:alt" content="A ridged mountain block rendered in white pixels on black" />
+  <meta property="og:title" content="Talus 4 · Tersa" />
+  <meta property="og:description" content="Let the planets align." />
+  <meta property="og:image" content="https://talus.tersa.tech/assets/launch/summit.webp" />
+  <meta property="og:image:alt" content="A copper planet rises over a snow-covered ridge." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://talus.tersa.tech/assets/og.png" />
+  <meta name="twitter:image" content="https://talus.tersa.tech/assets/launch/summit.webp" />
   <link rel="preload" href="assets/fonts/geist-sans-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/geist-sans-500.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/geist-mono-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/site.css" />
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.talusReady) document.documentElement.classList.remove("js"); }, 3000);</script>
+  <script type="module">
+    const premiere = document.querySelector("#premiere");
+    import("./js/premiere.js").then(({ startPremiere }) => startPremiere(premiere)).catch((err) => {
+      console.error(err);
+      premiere.hidden = true;
+    });
+  </script>
   <script type="module">
     import("./js/main.js").catch((err) => {
       console.error(err);
@@ -40,6 +47,31 @@
     <symbol id="i-hf" viewBox="0 0 24 24"><path d="M12.025 1.13c-5.77 0-10.449 4.647-10.449 10.378 0 1.112.178 2.181.503 3.185.064-.222.203-.444.416-.577a.96.96 0 0 1 .524-.15c.293 0 .584.124.84.284.278.173.48.408.71.694.226.282.458.611.684.951v-.014c.017-.324.106-.622.264-.874s.403-.487.762-.543c.3-.047.596.06.787.203s.31.313.4.467c.15.257.212.468.233.542.01.026.653 1.552 1.657 2.54.616.605 1.01 1.223 1.082 1.912.055.537-.096 1.059-.38 1.572.637.121 1.294.187 1.967.187.657 0 1.298-.063 1.921-.178-.287-.517-.44-1.041-.384-1.581.07-.69.465-1.307 1.081-1.913 1.004-.987 1.647-2.513 1.657-2.539.021-.074.083-.285.233-.542.09-.154.208-.323.4-.467a1.08 1.08 0 0 1 .787-.203c.359.056.604.29.762.543s.247.55.265.874v.015c.225-.34.457-.67.683-.952.23-.286.432-.52.71-.694.257-.16.547-.284.84-.285a.97.97 0 0 1 .524.151c.228.143.373.388.43.625l.006.04a10.3 10.3 0 0 0 .534-3.273c0-5.731-4.678-10.378-10.449-10.378M8.327 6.583a1.5 1.5 0 0 1 .713.174 1.487 1.487 0 0 1 .617 2.013c-.183.343-.762-.214-1.102-.094-.38.134-.532.914-.917.71a1.487 1.487 0 0 1 .69-2.803m7.486 0a1.487 1.487 0 0 1 .689 2.803c-.385.204-.536-.576-.916-.71-.34-.12-.92.437-1.103.094a1.487 1.487 0 0 1 .617-2.013 1.5 1.5 0 0 1 .713-.174m-10.68 1.55a.96.96 0 1 1 0 1.921.96.96 0 0 1 0-1.92m13.838 0a.96.96 0 1 1 0 1.92.96.96 0 0 1 0-1.92M8.489 11.458c.588.01 1.965 1.157 3.572 1.164 1.607-.007 2.984-1.155 3.572-1.164.196-.003.305.12.305.454 0 .886-.424 2.328-1.563 3.202-.22-.756-1.396-1.366-1.63-1.32q-.011.001-.02.006l-.044.026-.01.008-.03.024q-.018.017-.035.036l-.032.04a1 1 0 0 0-.058.09l-.014.025q-.049.088-.11.19a1 1 0 0 1-.083.116 1.2 1.2 0 0 1-.173.18q-.035.029-.075.058a1.3 1.3 0 0 1-.251-.243 1 1 0 0 1-.076-.107c-.124-.193-.177-.363-.337-.444-.034-.016-.104-.008-.2.022q-.094.03-.216.087-.06.028-.125.063l-.13.074q-.067.04-.136.086a3 3 0 0 0-.135.096 3 3 0 0 0-.26.219 2 2 0 0 0-.12.121 2 2 0 0 0-.106.128l-.002.002a2 2 0 0 0-.09.132l-.001.001a1.2 1.2 0 0 0-.105.212q-.013.036-.024.073c-1.139-.875-1.563-2.317-1.563-3.203 0-.334.109-.457.305-.454m.836 10.354c.824-1.19.766-2.082-.365-3.194-1.13-1.112-1.789-2.738-1.789-2.738s-.246-.945-.806-.858-.97 1.499.202 2.362c1.173.864-.233 1.45-.685.64-.45-.812-1.683-2.896-2.322-3.295s-1.089-.175-.938.647 2.822 2.813 2.562 3.244-1.176-.506-1.176-.506-2.866-2.567-3.49-1.898.473 1.23 2.037 2.16c1.564.932 1.686 1.178 1.464 1.53s-3.675-2.511-4-1.297c-.323 1.214 3.524 1.567 3.287 2.405-.238.839-2.71-1.587-3.216-.642-.506.946 3.49 2.056 3.522 2.064 1.29.33 4.568 1.028 5.713-.624m5.349 0c-.824-1.19-.766-2.082.365-3.194 1.13-1.112 1.789-2.738 1.789-2.738s.246-.945.806-.858.97 1.499-.202 2.362c-1.173.864.233 1.45.685.64.451-.812 1.683-2.896 2.322-3.295s1.089-.175.938.647-2.822 2.813-2.562 3.244 1.176-.506 1.176-.506 2.866-2.567 3.49-1.898-.473 1.23-2.037 2.16c-1.564.932-1.686 1.178-1.464 1.53s3.675-2.511 4-1.297c.323 1.214-3.524 1.567-3.287 2.405.238.839 2.71-1.587 3.216-.642.506.946-3.49 2.056-3.522 2.064-1.29.33-4.568 1.028-5.713-.624"/></symbol>
   </svg>
 
+  <section class="premiere" id="premiere" aria-label="Talus 4 premiere">
+    <video class="sky" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+    <button class="skip-intro" type="button" hidden>Skip intro</button>
+    <div class="premiere-copy" aria-live="polite">
+      <p class="teaser">Let the planets align.</p>
+      <div class="film" hidden>
+        <h2>Talus 4</h2>
+        <button type="button" class="watch" aria-haspopup="dialog">
+          <span class="watch-label">Watch trailer</span>
+        </button>
+      </div>
+    </div>
+    <a class="premiere-skip" href="#generate">Talus 3 generator
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5 8 11 14 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </a>
+    <dialog aria-label="Talus 4 trailer">
+      <button type="button" aria-label="Close trailer" autofocus>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+      <video controls playsinline preload="none" aria-label="Talus 4" aria-describedby="film-description"></video>
+      <p id="film-description" hidden>Glowing contours become snowy peaks under a copper planet. A terrain tile measures 4.096 km on each side. Water covers 30%, 50% and 70% of three coastal maps. The camera pulls back to reveal a planet made of 1,984 tiles. The film ends with Talus 4 and the GitHub project osfv/talus. Instrumental music plays throughout.</p>
+      <p class="film-error" role="alert" hidden>The trailer couldn’t play. <a>Open the video directly</a></p>
+    </dialog>
+  </section>
+
   <header>
     <a class="brand" href="./" aria-label="Talus home"><span class="wordmark">Talus</span></a>
     <nav aria-label="Main">
@@ -56,7 +88,7 @@
     <section class="hero">
       <div class="hero-copy reveal">
         <h1>Terrain <span>from <span class="noise">noise.</span></span></h1>
-        <p class="lede">Talus is a small diffusion model that draws 4&nbsp;km heightmaps for games, right here in your browser.</p>
+        <p class="lede">Talus 3 is a small diffusion model that draws 4&nbsp;km heightmaps for games, right here in your browser.</p>
         <div class="ctas">
           <a class="btn primary" href="#generate" data-generate>Generate terrain</a>
           <a class="btn" href="https://github.com/osfv/talus" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>Star on GitHub</a>
@@ -75,7 +107,7 @@
 
     <section class="gen" id="generate" aria-labelledby="gen-title">
       <div class="gen-head reveal">
-        <h2 id="gen-title">Make a map</h2>
+        <h2 id="gen-title">Make a map with Talus 3</h2>
         <p>Pick a terrain type, set what matters to you and leave the rest on Auto.</p>
       </div>
       <div class="gen-grid">
