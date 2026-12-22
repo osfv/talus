@@ -1,6 +1,6 @@
-# [![Talus 4 — Terrain generation for games. Watch the launch film.](docs/figures/talus4-readme-hero.jpg)](https://talus.tersa.tech/#trailer)
+# [![Talus 4 — Terrain generation for games. Watch the launch film.](docs/figures/talus4-readme-hero.jpg)](https://talus.tersalabs.com/#film)
 
-**[Generate terrain](https://talus.tersa.tech/#generate)** · [Watch the trailer](https://talus.tersa.tech/#trailer) · [Download Talus 4](https://huggingface.co/osfv/talus/resolve/main/talus-4.0.0.zip) · [Results](#results) · [Engine guide](docs/ENGINE_EXPORT.md)
+**[Generate terrain](https://talus.tersalabs.com/#generate)** · [Watch the trailer](https://talus.tersalabs.com/#film) · [Download Talus 4](https://huggingface.co/osfv/talus/resolve/main/talus-4.0.0.zip) · [Results](#results) · [Engine guide](docs/ENGINE_EXPORT.md)
 
 **Talus 4 generates heightmaps for games.** Choose a seed, set the height of a mountain range
 or the water coverage of a coast, then export one tile or stitch a whole region together.
@@ -9,14 +9,14 @@ The model learned from 42,143 elevation maps drawn from Copernicus GLO-30. Each 
 tile has 64 × 64 samples, spaced 64 m apart. Block out valleys, passes and shorelines with
 Talus, then add ground detail in your engine.
 
-[![Three Talus 4 coastlines rendered for the trailer, with water covering 30%, 50% and 70% of the grid.](docs/figures/talus4-readme-water.jpg)](https://talus.tersa.tech/#generate)
+[![Three Talus 4 coastlines rendered for the trailer, with water covering 30%, 50% and 70% of the grid.](docs/figures/talus4-readme-water.jpg)](https://talus.tersalabs.com/#generate)
 
 ## Quick start
 
 **Try a coast in your browser.** Keep seed 42 and choose
-[30% water](https://talus.tersa.tech/?model=4&type=coastal&seed=42&steps=25&water=0.3#generate),
-[50% water](https://talus.tersa.tech/?model=4&type=coastal&seed=42&steps=25&water=0.5#generate) or
-[70% water](https://talus.tersa.tech/?model=4&type=coastal&seed=42&steps=25&water=0.7#generate).
+[30% water](https://talus.tersalabs.com/?model=4&type=coastal&seed=42&steps=25&water=0.3#generate),
+[50% water](https://talus.tersalabs.com/?model=4&type=coastal&seed=42&steps=25&water=0.5#generate) or
+[70% water](https://talus.tersalabs.com/?model=4&type=coastal&seed=42&steps=25&water=0.7#generate).
 Press **Generate terrain**, then download a 16-bit PNG, Unity RAW file or OBJ mesh. Your browser
 runs the model locally with WebGPU or on the CPU.
 
@@ -98,9 +98,9 @@ the terrain as a mesh, add `--formats png16,npy,obj` to the sampling command.
 
 ## Build a larger world
 
-[![One 4.096 km tile in wireframe beside the planet made from 1,984 overlapping tiles.](docs/figures/talus4-readme-planet.jpg)](https://talus.tersa.tech/#trailer)
+[![One 4.096 km tile in wireframe beside the planet made from 1,984 overlapping tiles.](docs/figures/talus4-readme-planet.jpg)](https://talus.tersalabs.com/#film)
 
-The [trailer](https://talus.tersa.tech/#trailer) wraps a 2,048 × 1,024 heightmap around a globe.
+The [trailer](https://talus.tersalabs.com/#film) wraps a 2,048 × 1,024 heightmap around a globe.
 Talus generated the terrain. The renderer added materials, lighting and clouds.
 
 Start with a four-by-two mountain range. `stitch` denoises overlapping tiles together so
